@@ -1,8 +1,8 @@
 # Planner–Executor Optimization
 
-个人研究仓库，计划投稿 ICML 2027。当前关注高层 Planner 的战略探索、执行证据支持的低成本评价与策略更新。
+个人研究仓库，计划投稿 ICML 2027。研究固定 Executor 时，Planner 怎样通过阶段委派和路线修订改善长程任务的成功率与执行效率。
 
-[打开研究网站](http://localhost:5173/) · [当前提案](PROPOSAL.md) · [研究工作台](RESEARCH.md) · [研究讨论](DISCUSSION.md) · [历史方案](archive/pre-v04/RESEARCH.md) · [论文](papers/README.md) · [实验](experiments/README.md)
+[打开研究网站](http://localhost:5173/) · [当前提案](PROPOSAL.md) · [研究工作台](RESEARCH.md) · [研究讨论](DISCUSSION.md) · [历史方案](RESEARCH.md#proposal-history) · [论文](papers/README.md) · [实验](experiments/README.md)
 
 提案的[审核记录](RESEARCH.md#decisions)和[下一步](RESEARCH.md#下一步)见研究工作台。
 
@@ -10,13 +10,13 @@
 
 ```mermaid
 flowchart LR
-  P["相对小型 Planner · 优化参数"] -->|计划| E["Executor · 冻结"]
+  P["Planner · 优化参数"] -->|阶段目标与必要背景| E["固定 Executor · 新阶段新上下文"]
   E --> T["环境交互"]
-  T -->|训练反馈| P
-  E -.->|Planner-Centered 阶段反馈| P
+  T -->|可见观察| E
+  E -.->|阶段交付或中途求助| P
 ```
 
-提案以 EO、PE-S、PE-D-F/S 和 PC-F/S 比较外部规划的介入时机与阶段委派权限。当前 [planner-centered-v2](experiments/planner-centered-v2/README.md) 已完成单任务接口验收和一轮完整 ALFWorld test 矩阵，六目录提示词及围栏解析修订后的单任务复验也已导出完整轨迹。协议缺评限制架构比较，尚未开展专项训练。各组使用固定 Executor。Planner 优先使用相对小的模型，进入学习阶段后只更新 Planner。跨 Executor 复用保留为后续分析。具体设定见[当前提案](PROPOSAL.md)。
+研究先将多 Harness 调度简化为单个固定 Executor 的串行委派，在多个交互 benchmark 上检验阶段划分、信息交接与求助后的回应。各环境内比较整任务成功率、环境步数、Planner 调用次数及双方的实际 token。已有 ALFWorld 六配置试验的结果与缺评范围见[实验记录](experiments/planner-centered-v2/README.md)。
 
 不预设长时程特异性。按[研究判断原则](AGENTS.md#研究判断)定位真实困难、核查近邻与简单基线，再选择优化方法。研究问题不受现有训练基座或奖励实现限制；研究者可以按问题需要搭建新框架，已有实现仅作背景与复用参考。
 

@@ -1,15 +1,15 @@
 # 研究工作台
 
-更新：2026-11-26 · 阶段：未经专项训练的框架测试，提案 v0.6 待审核 · [研究网站](http://localhost:5173/)
+更新：2026-12-05 · 阶段：阶段委派的多环境实验设计，提案 v0.7 · [研究网站](http://localhost:5173/)
 
 ## 当前判断
 
-下一阶段学习驱动整任务的高层策略，由 Executor 自主执行并在受阻时请求重规划。ALFWorld 围栏修订后六配置单任务复验均成功。完整矩阵的协议缺评仍限制架构比较。
+从真实 Harness 的长程调度中抽出阶段委派。在多个交互 benchmark 上，固定单个 Executor 串行执行，只优化 Planner，检验阶段划分、信息交接和求助后的修订能否提高整题成功率、减少环境步数和规划调用。[当前提案](PROPOSAL.md)
 
 <details id="implementation-context">
 <summary>当前架构、实现与环境检查</summary>
 
-当前长期研究仍关注高层 Planner 的战略探索、执行证据支持的评价与策略更新。本轮先独立测试未经本项目专项训练的模型在不同框架下的任务表现和成本，不开展训练，不以架构测试推断学习收益。[提案 v0.6](PROPOSAL.md)已按最新架构修订，原 v0.5 审核保留，新正文待审核。
+已实现的六配置与运行结果保存在实验记录中。当前提案提出的串行阶段委派协议仍处于设计阶段。[已实现协议](experiments/planner-centered-v2/README.md)
 
 研究者决定新建 [planner-centered-v2](experiments/planner-centered-v2/README.md)，不从旧实验导入成绩。旧实验的原始请求、评分、报告和源码证据保留；当前代码删除旧控制器、旧字段回退、旧轨迹读取、历史评分回填和跨运行融合。重现旧实验须检出其对应源码，不由当前入口续跑。
 
@@ -46,9 +46,9 @@ Recipe 已配置 Magpie 官方原生透传入口，模型名使用上游名称�
 <details id="judgment-context">
 <summary>当前判断的依据与历史方案</summary>
 
-研究者已明确下一阶段的架构意图：学习驱动整任务的高层策略，在现有 harness 外增加 Planner 封装，让 Executor 在明确的委派上下文内自主执行；当 Executor 认为规划无法继续时请求重规划。这里的 Planner-Centered 指高层目标与路线由 Planner 驱动，不以单步回调或剥夺 Executor 局部规划能力定义。已确认的是研究方向，具体交互协议、模型、训练与实验范围仍待设计和审核。[概念澄清与协议问题](DISCUSSION.md#planner-centered-的研究主线与协议边界)
+研究者已明确下一阶段的架构意图：学习驱动整任务的高层策略，在现有 harness 外增加 Planner 封装，每次派发一个阶段性目标，让固定 Executor 在新的上下文里自主执行。Executor 完成后返回结果，途中可主动求助。Planner 在收到消息时决定如何回应或调整路线，阶段内无需监控。这里的 Planner-Centered 指高层目标与路线由 Planner 驱动，不以单步回调或剥夺 Executor 局部规划能力定义。已确认的是研究方向，具体交互协议、模型、训练与实验范围仍待设计和审核。[概念澄清与协议问题](DISCUSSION.md#planner-centered-的研究主线与协议边界)
 
-`planner-centered-v2` 的 Qwen Planner／DeepSeek Executor 完整 ALFWorld test 六架构测试（804 条）已于 2026-11-23 15:01:26（北京时间）结束：465 条有有效原生评分，339 条缺评，其中 333 条协议终止、6 条外部故障。配额修复后的恢复按原预算完成，首轮有效评分与协议缺评未重采。最终异常审查页已生成，使用[独立静态入口](http://127.0.0.1:4176/failure-review.html)；大量且不均衡的协议缺评限制架构性能比较。[完整结果与口径](experiments/planner-centered-v2/README.md#完整测试结果与最终异常审查) · 尚未训练，提案 v0.6 待审核。
+`planner-centered-v2` 的 Qwen Planner／DeepSeek Executor 完整 ALFWorld test 六架构测试（804 条）已于 2026-11-23 15:01:26（北京时间）结束：465 条有有效原生评分，339 条缺评，其中 333 条协议终止、6 条外部故障。配额修复后的恢复按原预算完成，首轮有效评分与协议缺评未重采。最终异常审查页已生成，使用[独立静态入口](http://127.0.0.1:4176/failure-review.html)；大量且不均衡的协议缺评限制架构性能比较。[完整结果与口径](experiments/planner-centered-v2/README.md#完整测试结果与最终异常审查)。该矩阵使用未经专项训练的模型。
 
 围栏解析容忍后的 `test/1`（清洗 bowl 后放入 cabinet）03 六配置验证已于 2026-11-25 19:02:32（北京时间）完成，六组均获原生奖励 1，无协议缺评或重采。共 67 个真实步、93 次请求和 113,233 token。PC-S 的 Planner 事件 18 实际输出围栏 JSON，已正常应用并继续执行，原文仍保留；PC-F 本轮没有围栏输出。模型仍为 Qwen Planner／DeepSeek Executor，每组最多 20 个真实步、并发 1；两种 PE-D 在线求助及弃用目标分支未触发。此前 02 的两条围栏缺评及所有旧轨迹保持原样，单次成功不证明架构性能或因果收益。[本轮完整轨迹页](http://127.0.0.1:4179/alfworld.html#/?tab=read&left=m1-t1-pc-s) · [设置与结果](experiments/planner-centered-v2/README.md#完整-json-围栏容忍后的复验)
 
@@ -56,7 +56,7 @@ PE-D 的 `Thought` 与原生工具调用可以同时出现；已观察的异常�
 
 研究者接受单个 JSON 对象的外层 Markdown 代码围栏，并授权先提交已有工作区、再修改解析并启动新单任务验证。此前改动分三批本地提交至 `59faddd`。解析修订见 `937ff44`，仅在解析副本中移除完整三反引号围栏，再执行原有字段、阶段和证据校验，原始响应保留。Toolkit 与 Recipe 离线检查共 123 项通过、5 项跳过，`test/1` 03 已按相同模型和六配置预算完成；训练奖励设计仍未确定，旧协议缺评不回改。[讨论与边界](DISCUSSION.md#当前协议拒绝与规划能力的区分) · [本轮设置](experiments/planner-centered-v2/README.md#完整-json-围栏容忍后的复验)
 
-下一阶段已有[计划 v1.2](NEXT_PHASE_PLAN.md)，保留原始讨论的问题和证据，并按研究者本次澄清区分架构主线与待设计协议。原 `PC-S-stage`、固定 `K`、三配置矩阵和样本规模保留为前稿候选，尚不能直接作为默认执行安排。该计划仍待审核，规划范围、模型和训练算法尚未选定。新实验另行授权。相关未决判断见[讨论](DISCUSSION.md#planner-centered-的研究主线与协议边界)。
+11 月的[计划 v1.2](archive/NEXT_PHASE_PLAN-v1.2.md)保留当时的候选对照、训练设想及其依据。当前的研究问题、比较思路和证据范围以[研究提案](PROPOSAL.md)为准。
 
 2026-11-12，研究者将 v0.4 列为当前关注提案，留待后续审核。原 D03、D05 及其他题卡随[历史研究方案](archive/pre-v04/RESEARCH.md)归档。旧方案的候选优先级与下一步指归档时的安排。原证据、未决项和历史决定随题卡保留。
 
@@ -64,7 +64,7 @@ PE-D 的 `Thought` 与原生工具调用可以同时出现；已观察的异常�
 
 ## 最大未知
 
-哪些高层决策值得学习？如何给 Executor 足够的上下文，并将执行反馈接回多轮规划与训练？
+阶段划分和交接信息能否让固定 Executor 减少返工？它遇到问题主动求助时，Planner 怎样分辨该补充信息还是重开上游阶段？哪些收益能够跨任务、跨 benchmark 复现，并延伸到真实 Harness，仍待验证。[研究讨论](DISCUSSION.md#多环境串行验证与泛化条件)
 
 <details id="unknown-context">
 <summary>尚未确定的设计与证据</summary>
@@ -85,12 +85,12 @@ PE-D 的 `Thought` 与原生工具调用可以同时出现；已观察的异常�
 
 ## 下一步
 
-先核对[讨论与审核清单](DISCUSSION.md#全面审核清单)，再推演新架构。[下一阶段计划 v1.2](NEXT_PHASE_PLAN.md)和提案 v0.6 待审核。
+用不同交互 benchmark 的任务示例推演同一协议下的正常交接和中途求助，确定各方可见的信息、各环境的成功与动作口径，以及与固定阶段委派的对照。[提案中的阶段委派与反馈协议](PROPOSAL.md#阶段委派与反馈协议)
 
 <details id="experiment-context">
 <summary>新实验设置与历史证据</summary>
 
-两轮单任务六配置验收均已完成：[首次](experiments/planner-centered-v2/README.md#本轮单任务实机验收)五组成功、PC-F 协议缺评，提示修订后的第二轮六组成功，原始轨迹待审核。两轮开发验收均未触发 PE-D 在线求助，该分支需结合完整测试进一步检查。当前完整矩阵的任务、模型、次数与预算已冻结并获授权；提案 v0.6 审核仍待研究者决定。[固定设置与恢复边界](experiments/planner-centered-v2/README.md#完整测试集评测qwen-planner-与-deepseek-executor) · [剩余审核项](DISCUSSION.md#全面审核清单)
+两轮单任务六配置验收均已完成：[首次](experiments/planner-centered-v2/README.md#本轮单任务实机验收)五组成功、PC-F 协议缺评，提示修订后的第二轮六组成功，原始轨迹待审核。两轮开发验收均未触发 PE-D 在线求助，该分支需结合完整测试进一步检查。该次完整矩阵按当时的任务、模型与预算运行。[固定设置与恢复边界](experiments/planner-centered-v2/README.md#完整测试集评测qwen-planner-与-deepseek-executor) · [剩余审核项](DISCUSSION.md#全面审核清单)
 
 旧实验的 ALFWorld 四模型四框架 2,144 个组合已保存原生评分；其他环境的停止决定和既有成绩保留在[旧实验记录](experiments/planner-centered/README.md)，不作为当前待启动运行。
 
@@ -99,7 +99,7 @@ PE-D 的 `Thought` 与原生工具调用可以同时出现；已观察的异常�
 <details id="next-context">
 <summary>审核与原型推进方式</summary>
 
-先确认[讨论与审核清单](DISCUSSION.md#全面审核清单)：A 表对应已有实现、原始轨迹、结果、文献依据及提案／计划的审核；D 表对应尚未决定的研究与协议问题；R 表保留需要证据回答的问题。研究者要求先把清单确定一遍，再开始新架构推演。本轮不设计新控制流、固定字段／算法或启动补验，提案 v0.6 与计划 v1.2 仍待审核。
+11 月的[清单](DISCUSSION.md#全面审核清单)保留已实现协议与旧轨迹的审核范围。研究者已确认本次方向调整可直接并入提案。模型、训练方法和执行预算仍待确定。
 
 使用[本轮 test/1 03 完整轨迹页](http://127.0.0.1:4179/alfworld.html#/?tab=read&left=m1-t1-pc-s)审核围栏原文、PC-S 事件 18 的接受及后续执行。采样服务已正常退出，页面由 `planner-alfworld-prompts-review-4179.service` 独立静态服务提供。此前[02 完整轨迹页](http://127.0.0.1:4178/alfworld.html#/?tab=read&left=m1-t1-pe-d-s)及完整矩阵全部 1,417 次尝试保持原样。后续改动或实验待研究者指示。[本轮范围与结果](experiments/planner-centered-v2/README.md#完整-json-围栏容忍后的复验) · [剩余审核项](DISCUSSION.md#全面审核清单)
 
@@ -110,10 +110,19 @@ PE-D 的 `Thought` 与原生工具调用可以同时出现；已观察的异常�
 <details id="current-proposal" open>
 <summary>当前提案与阅读材料</summary>
 
-- [当前研究提案 v0.6 · 待审核](PROPOSAL.md)
+- [当前研究提案 v0.7 · 长程任务中的阶段委派与规划修订](PROPOSAL.md)
 - [Full-plan 优化文献调研](papers/fullplan-optimization-review.md)：一次规划的形成过程、学习近邻与证据筛选。
 - [Planner-Centered 架构调研](papers/planner-centered-review.md)：在线闭环的架构先例、状态语义与未决优化对象。
-- [历史研究方案](archive/pre-v04/RESEARCH.md)：切换前的完整题卡、来源、草案和决定，仅作历史参考。
+
+</details>
+
+<details id="proposal-history">
+<summary>历史方案与方向形成过程</summary>
+
+- [提案 v0.6](archive/PROPOSAL-v0.6.md)保留六配置比较与逐动作 PC 协议。旧版审核在方向切换时结束，未追认为通过。
+- [实验计划 v1.2](archive/NEXT_PHASE_PLAN-v1.2.md)保留 11 月的实验设想和当时的审核状态。
+- [阶段委派方向讨论稿](archive/SERIAL_PLANNER_DRAFT.md)保留从组会反馈到以 ALFWorld 为例推演串行委派的第一人称记录。
+- [更早的研究方案与证据](archive/pre-v04/RESEARCH.md)
 
 </details>
 
@@ -124,12 +133,14 @@ PE-D 的 `Thought` 与原生工具调用可以同时出现；已观察的异常�
 
 [同任务的高层战略采样](experiments/strategy-sampling/README.md)保留结果、标注和原始执行轨迹。可运行的代码与协议见[战略采样 Recipe](src/recipe/strategy-sampling/README.md)。
 
+研究者指定的[组会终版报告](plan_execute_progress/261127-近期工作进展.pptx)为 11 月 27 日版，文件仅在本地工作区。第 12 页对 ALFWorld 预实验的粒度复盘及师兄的反馈见[研究讨论](DISCUSSION.md#planner-centered-的研究主线与协议边界)。[11 月 26 日封版与核查](plan_execute_progress/analysis/seal_revision_report.md)对应前一版的 PPTX、PDF 与讲稿，保留 run02 的端到端交付负结果、原生零分与缺评的区别，以及任务结果与成本的边界。[上一轮原始复核](plan_execute_progress/analysis/final_revision_report.md)已读取采样、最终评分、全部尝试成本及围栏事件的原始记录；[初次补图证据](plan_execute_progress/analysis/local_verification.md)保留。
+
 </details>
 
 <details id="research-process">
 <summary>研究推进方式</summary>
 
-研究聚焦高层规划的战略探索、执行证据支持的低成本评价与策略更新。主对照固定 Executor；跨 Executor 复用只保留为后续分析。具体机制由讨论、构建和评价逐步确定，不要求三个环节同时创新，也不提前限定 RL 算法。
+研究聚焦阶段划分、交接信息与根据执行反馈修订路线。主对照固定 Executor，在同一协议内检验 Planner 学习带来的增量。具体训练算法与信用分配仍待设计。
 
 规划覆盖范围与形成过程的调用次数分别定义。高层规划不等于低层动作清单，也不因“脚本”类比固定为代码表示。[研究讨论](DISCUSSION.md)持续整理未确认的解释、假设和候选对照，与本工作台的已确认判断分开。
 
@@ -144,7 +155,7 @@ API 内置推理开关、显式思考文本和框架状态判断分开定义；�
 
 投稿目标仍为 ICML 2027，优化贡献应落在 Planner 的训练方法、训练信号或学习效率。正式截止日期尚未在本项目核实，旧方案的工期情景不自动成为新提案排期。
 
-研究者提供的资源规划基准为 NVIDIA L40 PCIe / 48GB，优先探索 1.5B–13B 模型。实际卡数、可用时长、基线训练耗时仍需核对；既有训练栈与实验背景不等于本仓库已复现结果。[原始记录与限制](archive/pre-v04/RESEARCH.md#submission-constraints)保留供接续使用。
+研究者说明本阶段最多可使用 8 张 A100；单卡显存、可用卡时及基线训练耗时待核对。模型优先探索 1.5B–13B。此前 L40 PCIe / 48GB 为历史规划参考；既有训练栈与实验背景不等于本仓库已复现结果。[原始记录与限制](archive/pre-v04/RESEARCH.md#submission-constraints)保留供接续使用。
 
 </details>
 
@@ -153,12 +164,13 @@ API 内置推理开关、显式思考文本和框架状态判断分开定义；�
 
 | 事项 | 状态与依据 |
 |---|---|
-| 当前讨论顺序 | 2026-11-26，研究者要求先确定现有需要讨论与审核的问题，再开始新架构推演。先核对[统一清单](DISCUSSION.md#全面审核清单)，不在盘点中代选方案或启动运行。 |
+| v0.7 方向调整 | 2026-12-05，研究者在本次对话中确认以阶段委派方向重写当前提案，本次调整免于再次审核。该决定已落实到 [PROPOSAL.md](PROPOSAL.md) 的工作区版本。v0.6 待审流程结束，具体实验、训练和预算另定。 |
+| 11 月讨论顺序 | 2026-11-26，研究者要求先确定现有需要讨论与审核的问题，再开始新架构推演。先核对[统一清单](DISCUSSION.md#全面审核清单)，不在盘点中代选方案或启动运行。 |
 | Planner-Centered 的架构意图 | 2026-11-26，研究者在当前对话中明确：学习高层策略，在现有 harness 外封装 Planner，Executor 在明确上下文内自主执行，认为规划无法继续时请求重规划。此为方向澄清；不批准具体协议、模型、实验或预算，也不自动覆盖提案 v0.6。[讨论](DISCUSSION.md#planner-centered-的研究主线与协议边界) |
 | 项目关注方向 | 2026-11-12 研究者明确要求转向 PROPOSAL.md 中的新提案。 |
 | v0.4 内容审核 | 2026-11-17，研究者在 Codex 对话中同意将 v0.4 列为通过审核。审核对应 2026-11-11 的正文修订，见 `0076b55:PROPOSAL.md`。 |
-| v0.5 内容审核 | 2026-11-18，研究者在 Codex 对话中批准 2026-11-18 修订的 [PROPOSAL.md](PROPOSAL.md)，范围包括四种框架的正文、总览图与四张详图。审核对应未提交的工作区版本。 |
-| 新实验与 v0.6 | 研究者明确要求启动独立的 planner-centered-v2，先测试未经专项训练的框架表现；已授权同步提案、实现与记录。v0.6 正文固定于本地提交 `6f531c6`，待审核。 |
+| v0.5 内容审核 | 2026-11-18，研究者在 Codex 对话中批准 2026-11-18 修订的 [v0.5 正文](https://github.com/anxi710/plan-execute-optimization/blob/a353451f35c9258528a1cd5eef044cac0ce90b24/PROPOSAL.md)，范围包括四种框架的正文、总览图与四张详图。审核对应未提交的工作区版本。 |
+| 新实验与 v0.6 | 研究者明确要求启动独立的 planner-centered-v2，先测试未经专项训练的框架表现；已授权同步提案、实现与记录。v0.6 的原审核基线为 `6f531c6`，由 v0.7 接替时仍待审核。[归档正文](archive/PROPOSAL-v0.6.md) |
 | 当前兼容边界 | 研究者明确要求删除现有代码面向旧实验的兼容逻辑，保留历史数据；当前运行与导出仅支持 two-phase-v3。 |
 | 环境与上下文 | 采用 ALFWorld 0.4.2 和主 requirements 固定依赖；输入 token 窗口可配置，默认 null，不新增压缩。 |
 | 旧研究方案 | 保存于 archive/pre-v04/RESEARCH.md，保留原题卡、证据和决定；不再作为当前计划。 |

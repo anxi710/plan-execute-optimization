@@ -1,6 +1,6 @@
 # Planner-Centered：机制近邻与证据边界
 
-核查日期：2026-11-11。本文为提案 v0.4 的架构调研。当时 Planner-Centered 作为独立设想，一次性交付整体规划为主线。本报告没有运行模型、复现实验或产生本项目效果结论。当前设定见[提案 v0.5](../PROPOSAL.md#2-共同设定与框架选择)。
+核查日期：2026-11-11。本文为提案 v0.4 的架构调研。当时 Planner-Centered 作为独立设想，一次性交付整体规划为主线。本报告没有运行模型、复现实验或产生本项目效果结论。当时的框架定义见[v0.5 正文](https://github.com/anxi710/plan-execute-optimization/blob/a353451f35c9258528a1cd5eef044cac0ce90b24/PROPOSAL.md)，最新研究方向见[当前提案](../PROPOSAL.md)。
 
 **“Planner 提出整体规划，Executor 的实际执行提供反馈，Planner 再修订规划”已有明确先例。** AdaPlanner、DEPS 和 Plan-and-Act 是直接机制近邻；ADaPT 提供另一种失败触发的规划组织方式。它们足以否定“这种闭环本身是新的”这一判断，却不足以证明本项目应该改用该架构，或证明它能低成本地产生更多战略并改善学习。
 

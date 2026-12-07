@@ -43,7 +43,6 @@ const sources = import.meta.glob<string>(
     '../../../RESEARCH.md',
     '../../../DISCUSSION.md',
     '../../../PROPOSAL.md',
-    '../../../NEXT_PHASE_PLAN.md',
     '../../../AGENTS.md',
     '../../../.github/pull_request_template.md',
     '../../../.github/ISSUE_TEMPLATE/research-task.yml',
@@ -90,6 +89,11 @@ export const documents: ResearchDocument[] = Object.entries(sources)
   })
   .sort((a, b) => a.path.localeCompare(b.path));
 
+const archivedDocumentIds = new Map([
+  ['NEXT_PHASE_PLAN', 'archive/NEXT_PHASE_PLAN-v1.2'],
+  ['SERIAL_PLANNER_DRAFT', 'archive/SERIAL_PLANNER_DRAFT'],
+]);
+
 export function getDocument(id: string | undefined): ResearchDocument | undefined {
   if (!id) return undefined;
   let decoded = id;
@@ -98,7 +102,8 @@ export function getDocument(id: string | undefined): ResearchDocument | undefine
   } catch {
     return undefined;
   }
-  return documents.find((document) => document.id === decoded);
+  const currentId = archivedDocumentIds.get(decoded) ?? decoded;
+  return documents.find((document) => document.id === currentId);
 }
 
 export function parseResearch(markdown: string, sourcePath = 'RESEARCH.md'): ResearchContent {
