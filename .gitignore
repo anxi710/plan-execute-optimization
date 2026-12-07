@@ -14,3 +14,6 @@ __pycache__/
 /experiments/planner-centered-v2/runs/
 /experiments/planner-centered-v2/alfworld/
 /experiments/planner-centered-v2/alfworld.html
+
+plan_execute_progress/
+/.env
