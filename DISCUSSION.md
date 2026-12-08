@@ -15,7 +15,7 @@
 | 编号 | 当前事实 | 剩余验收内容 |
 | --- | --- | --- |
 | A1 | 当前 `two-phase-v3` 使用六配置独立提示目录，统一行动／求助分支；环境终局和预算停止后不再额外调用 Planner。03 已保存六组共 93 次真实请求。 | 审核实际角色输入、工具交接、提示文案及停止行为是否符合当时协议；这项事实审核不等于同意继续采用单步 PC。[03 设置与原文入口](experiments/planner-centered-v2/README.md#完整-json-围栏容忍后的复验) |
-| A2 | Recipe 使用 Magpie native 路径与裸模型名；03 全部请求有用量，显式推理 token 为 0。此前故障与未知用量保留。 | 审核配置与实际请求是否对应，区分 API 推理设置、普通 Thought 和可训练 token；不能据此认定旧异常由网关造成。[配置](src/recipe/planner-centered/config.yaml) · [讨论](#模型内置推理与显式思考) |
+| A2 | Recipe 使用 Magpie native 路径与裸模型名；03 全部请求有用量，显式推理 token 为 0。此前故障与未知用量保留。 | 审核配置与实际请求是否对应，区分 API 推理设置、普通 Thought 和可训练 token；不能据此认定旧异常由网关造成。[配置](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/recipe/planner-centered/config.yaml) · [讨论](#模型内置推理与显式思考) |
 | A3 | 最新 03 两种 PE-D 都只有初始规划，未触发在线求助；旧 S 范围求助不替代新 F 范围验收。 | 明确真实动态交接证据仍缺哪些内容。若以后继续使用该分支，再定有界验收；不强制求助、不自动追加运行，也不把旧分支补齐作为架构推演前提。 |
 | A4 | 03 两种 PC 成功；PC-S 事件 18 覆盖围栏 JSON 的真实接受，PC-F 本轮无围栏输出。弃用目标分支未触发，相关边界仍主要由离线检查覆盖。 | 审核围栏原文、实际应用与后续执行，区分格式接受、阶段语义与独立验证。`revision_reason`、`verified`／转段及弃用目标的职责仍需结合 D10–D13 讨论。[原文与检查边界](experiments/planner-centered-v2/README.md#完整-json-围栏容忍后的复验) |
 | A5 | 已决定独立新实验，旧成绩归档保留。 | 已回应，不再要求审核旧轨迹作为新实验前置。[新实验](experiments/planner-centered-v2/README.md) |
@@ -48,7 +48,7 @@
 | D1 | `assessment` 的含义和当前 JSON 已定；是否改用标签、哪些普通文本进入训练仍未定。 | 标签与 Schema 等细节在 D11／D13 的相关设计后处理；当前保留 `Thought:`／`Action:`，不擅自改为 `<think>`。[格式讨论](#实机轨迹审阅上下文与输出格式) |
 | D2 | 研究者接受单个 JSON 对象的外层 Markdown 代码围栏，不要求仅因包装终止任务。P10 的重复块、块顺序、未知键和截断等其余扩展解析策略仍延后。 | 提交 `937ff44` 仅规范化完整外层围栏，再执行既有字段与阶段校验。原始回复保留，未来是否设置独立 format reward 仍待训练设计。历史协议缺评不回改。 |
 | D3 | Toolkit 输入 token 窗口已实现，默认容量 `null`，超限淘汰最早完整交互，无自动摘要。 | 单次正文嵌入历史，保留当前原生工具交接；完整日志与窗口选择分开。默认计数为保守估计，实际用量单独记录，不累计重复历史 token。[实现](src/toolkit/models/context.py) |
-| D4 | 独立阶段语义 verifier 尚未引入；当前 `verified` 是 Planner 基于可见证据的判断。 | 当前事实已明确，未来职责归 D10；环境终局与 Terminal 原生验收不能与阶段自评混同。 |
+| D4 | 独立阶段语义 verifier 尚未引入；当前 `verified` 是 Planner 基于可见证据的判断。 | 当前事实已明确，未来职责归 D10；环境对整题终局的判定需与阶段自评分开记录。 |
 | D5 | 已核查并配置 Magpie native 透传。两轮有用量的真实响应均显式报告推理 token 为 0。 | 原因假设与事实分开；单次结果不能证明旧异常由网关造成。未来训练文本与 loss 的选择不属于当前测试前置。 |
 | D6 | `hypotheses`／`remaining_work` 暂留，空剩余工作不触发结束。 | 独立用途及修订语义未定，归 D11／D12；不因字段已存在就要求新架构沿用。 |
 | D7 | 已获授权的完整 134 游戏六配置 test 评测及配额恢复已经结束，原设置、全部尝试与评分保留。 | 这是已完成的运行授权，不是当前待启动事项，不扩展到新模型、重采或训练。[最终结果与边界](experiments/planner-centered-v2/README.md#完整测试结果与最终异常审查) |
@@ -136,7 +136,7 @@
 
 研究者提出：当前上下文将完整 rollout 拆成初始计划生成和动态重规划等单轮问答，是否因此拆散优化对象、要求 RL 同时优化多个目标？当前判断是：**请求形式、策略记忆和信用分配是不同维度。重建单轮输入不排除多轮策略优化，但当前固定的记忆筛选确实限制了可学习策略；其效果尚未验证。**
 
-本次静态核对发现，`runtime.py` 的 [`_history_units()`](src/toolkit/frameworks/runtime.py)纳入初始观察、Executor 回复及工具／环境反馈，不纳入 Planner 历次原始回复；`_planner_context()`另加入当前计划、活动阶段、最近修订理由、已验证阶段、假设与剩余工作。它保留部分规划状态，但不保留完整的 Planner 决策、assessment、弃用路线及其理由历史。`_history_context()`将这些内容重新序列化为单个 user 消息；初始／后续调用使用不同指令和字段要求。完整事件日志包含各次真实输入、回复及关联决策，但不等于这些信息都对下一次 Planner 可见。[运行器](src/toolkit/frameworks/runtime.py) · [调用记录](src/toolkit/rollout/session.py)
+本次静态核对发现，`runtime.py` 的 [`_history_units()`](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/frameworks/runtime.py)纳入初始观察、Executor 回复及工具／环境反馈，不纳入 Planner 历次原始回复；`_planner_context()`另加入当前计划、活动阶段、最近修订理由、已验证阶段、假设与剩余工作。它保留部分规划状态，但不保留完整的 Planner 决策、assessment、弃用路线及其理由历史。`_history_context()`将这些内容重新序列化为单个 user 消息；初始／后续调用使用不同指令和字段要求。完整事件日志包含各次真实输入、回复及关联决策，但不等于这些信息都对下一次 Planner 可见。[运行器](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/frameworks/runtime.py) · [调用记录](src/toolkit/rollout/session.py)
 
 令 `h_t` 为截至决策前的完整历史，`c_t = F(h_t)` 为当前运行器实际提供的上下文，`m_t` 表示初始或后续决策模式。可把 Planner 写作 `z_t ~ πθ(· | c_t, m_t)`，以完整任务回报 `J(θ) = E[R(τ)]` 为共同目标。初始决定下一步、后续根据新证据维持或修订，是不同状态下的决策职责，不自动产生多个优化目标。只有另设独立的初始计划评分、局部进展奖励或分阶段 loss 等，才需分析这些局部目标与终局目标是否一致。共享参数的不同状态分布仍可能产生优化干扰，初始调用少而监测调用多也会影响训练权重；这些是需测量的问题，不能从 prompt 不同直接推断。
 
@@ -162,7 +162,7 @@
 
 2026-11-21 用 Chrome DevTools 核对的[同济接口文档](https://agi.tongji.edu.cn/docs/reasoning)以 `reasoning_effort` 统一控制开关和强度，`none` 表示关闭。省略参数会采用模型默认值，不支持的等级可能被重定向；支持范围仍取决于模型。该文档的示例把推理放在 `message.reasoning`，与 `content` 分开。[DeepSeek 原生 Chat Completions 文档](https://api-docs.deepseek.com/guides/thinking_mode/)则支持 `thinking.type` 开关和 `reasoning_effort` 强度，其推理字段是 `reasoning_content`。因此，接口兼容不代表扩展字段及返回字段完全一致；同一模型经不同网关调用，应以实际入口的接口约定为准。
 
-当前配置将两个角色的字段统一为 `thinking`，并均提供可选 `reasoning_effort`。`null` 表示不发送，不代表关闭；Recipe 按目标接口填写，通用客户端不根据服务商名称推断或转换。Planner-Centered 的 `reasoning_effort: none` 已从 Python 常量移到两角色 YAML，历史原始请求保留。[默认值](src/toolkit/config.yaml) · [Recipe 配置](src/recipe/planner-centered/config.yaml)
+六配置的模型设置将两个角色的字段统一为 `thinking`，并均提供可选 `reasoning_effort`。`null` 表示不发送，不代表关闭；Recipe 按目标接口填写，通用客户端不根据服务商名称推断或转换。Planner-Centered 的 `reasoning_effort: none` 已从 Python 常量移到两角色 YAML，历史原始请求保留。[默认值](src/toolkit/config.yaml) · [Recipe 配置](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/recipe/planner-centered/config.yaml)
 
 RAGEN 的核查范围为[原论文 v1，§2.2.2–§2.2.3](https://arxiv.org/html/2504.20073v1#S2.SS2)与官方仓库 2025-05-08 的固定版本，而非后续 RAGEN-2。每轮生成 `<think>思考</think><answer>动作</answer>`，环境只执行动作。思考是生成轨迹的一部分，标签属于提示与输出协议；其中开头的 `<think>` 可由 prompt 预填，并非每个标签都必然由策略采样。[输出解析](https://github.com/mll-lab-nu/RAGEN/blob/b93b1a29772fe09f97981fedfdcce958ea8ddeef/ragen/llm_agent/ctx_manager.py#L143-L168) · [生成前后的标签处理](https://github.com/mll-lab-nu/RAGEN/blob/b93b1a29772fe09f97981fedfdcce958ea8ddeef/ragen/llm_agent/ctx_manager.py#L246-L341)
 
@@ -178,9 +178,11 @@ RAGEN 的核查范围为[原论文 v1，§2.2.2–§2.2.3](https://arxiv.org/htm
 
 首版接口验收加入 PE-D。在 ALFWorld 的双动作边界，PE-D 和 PC 都读到了遥控器已被拿起的公开证据。PE-D 在原整项请求下更新剩余规划，PC 发出新阶段请求，将目标改为把拿起的遥控器放到沙发上。四组最终动作相同。该接口已经在原子动作之间验证了续接。更复杂的阶段返回和独立隐藏验收需要其他后端。[实际轨迹与实现](experiments/planner-centered/README.md)
 
-原实现将整个 Planner 状态和反馈日志事件序列化进模型上下文，额外带入了运行标识、时间、计划版本和用量，也告知模型执行额度等技术限制。当前工作区改为显式构造任务上下文，保留任务、公开证据、规划和公开观察引用，具体边界见[框架接口](src/toolkit/README.md#四种运行框架)。执行额度用于防止无限运行，只由运行器执行和记录；剩余额度、返回间隔、阶段动作上限和内部返回原因不告知模型。此次修复没有重跑实验，不能据此判断这些额外字段对既有比较的影响；历史 prompt 按原样保存，后续若需核验影响，应单独定义对照与预算。
+旧实现曾把 Planner 状态和反馈日志事件序列化进模型消息，带入运行标识、时间、计划版本、用量和执行额度。六配置的后续版本显式构造任务上下文，保留任务、公开证据、规划和公开观察引用。执行额度和内部返回原因由运行器记录。该次修复没有重跑对照，额外字段对既有比较的影响仍未确定。历史 prompt 按实际运行原样保存。[六配置运行协议](experiments/planner-centered-v2/README.md#六配置的运行协议) · [v0.4 提示词边界](src/toolkit/README.md#统一提示词)
 
 ### Planner-Centered 的研究主线与协议边界
+
+原六配置已停用。研究者授权清理专用运行代码，后续推演围绕阶段委派的目标、执行反馈与计划修订展开。六配置的结果与复现设置仍可作为历史证据查阅。[当前状态](RESEARCH.md#当前判断) · [六配置实验](experiments/planner-centered-v2/README.md)
 
 研究者于 2026-11-26 进一步明确：出发点是学习一个可在现有 harness 之上使用的高层策略，保留执行器自主权；Planner 驱动整任务，Executor 在给定的明确上下文内执行，认为规划无法继续时再请求 Planner 重规划。已明确的是这种协同分工，具体信息交换、返回和上下文规则才是需要设计的协议。不能让现有原子 Action 接口、六配置名称或预定采样矩阵反过来定义研究对象。该方向已记入[研究工作台](RESEARCH.md)，不等于批准实现或训练。
 
@@ -234,7 +236,7 @@ RAGEN 的核查范围为[原论文 v1，§2.2.2–§2.2.3](https://arxiv.org/htm
 
 同济 Planner 探针在知道报纸分别在哪里后，仍把两次放置当作完成。加入人工写明的单题验收条件后，它提出合并路线。这项探针检验了额外信息的作用。正式主对照沿用 benchmark 通常公开的任务输入，整题结果由环境判定。脚本回放和单次探针只支持已测检查点的判断。自然求助、整题效率和跨任务收益仍待验证。[消息与原生证据](experiments/alfworld-stage-delegation/README.md#任务与原生证据)
 
-研究者要求协议与任务隔离，并提出通过单独维护的环境状态记录保留环境特定信息。协议统一派发、交接、求助、修订和会话切换。任务特定事实及其来源放在状态记录中，由运行器跨会话保存。LongHorizon-Harness §2.2–2.4 将需求、产物和事实放进外置任务状态，Manager 根据只读 Auditor 的核查更新。当前草案借用外置状态，先由固定 Executor 在阶段交付或求助时提交有出处的观察。预期先冻结同一协议，用其他任务类型验收接口复用，再检验未见任务上的策略收益。[论文 §2.2–2.4](https://arxiv.org/html/2608.01964v2#S2.SS2) · [待审协议与对照](experiments/alfworld-stage-delegation/README.md#待审协议)
+研究者要求协议与任务隔离，并提出通过单独维护的环境状态记录保留环境特定信息。v0.3 草案统一派发、交接、求助、修订和会话切换。任务特定事实及其来源放在状态记录中，由运行器跨会话保存。LongHorizon-Harness §2.2–2.4 将需求、产物和事实放进外置任务状态，Manager 根据只读 Auditor 的核查更新。v0.3 草案借用外置状态，先由固定 Executor 在阶段交付或求助时提交有出处的观察。[论文 §2.2–2.4](https://arxiv.org/html/2608.01964v2#S2.SS2) · [v0.3 草案](experiments/alfworld-stage-delegation/README.md#待审协议)
 
 #### ScienceWorld 导电性推演
 
@@ -266,7 +268,37 @@ ScienceWorld 按相同设置单独复跑后，Planner 起初仍把测试和分�
 
 研究者随后批准接入整题规划与反馈修订，并按原设置实跑导电题一次。实际初始指令提到工作间，计划与首阶段目标却把查找范围写成浴室和厨房，也没列出关注前核对样品身份的检查。Executor 第 4 步关注了错误对象，环境立即判失败。这个案例显示，执行中的错误若先触发原生终局，反馈机制没有修订机会。本次仅验收了实机初始规划，修订闭环的证据来自离线测试。[整题规划与反馈修订验收](experiments/alfworld-stage-delegation/README.md#整题规划与反馈修订验收)
 
-研究者随后要求先简化 Planner 提示词。当前输出为简短的 `<thinking>` 和编号的 `<plan>`，执行反馈可用于更新剩余步骤。运行器只把计划正文交给 Executor，并按已有的交付或求助入口确定会话是否延续。先验证两段式计划能进入正常执行，实机效果待测。[当前提示词](src/toolkit/prompts/stage_delegation.py)
+研究者随后简化两角色的输出，并要求按 benchmark 共用角色提示词。Planner 返回简短的 `<think>` 和编号的 `<plan>`。在 v0.4 中，Executor 用文本 `Action: <command>` 推进整题。只有运行器提供 `request_help` 且局部排查无法解除阻塞时，Executor 才调用它。修订计划回到同一会话，整题终局由环境判定。离线测试覆盖了正常动作和求助续跑。[角色提示词](src/toolkit/README.md#统一提示词)
+
+研究者进一步明确初始规划与重规划各用一套 Planner 提示词。首轮覆盖整题，求助后从当前状态、已有计划和回执出发更新剩余步骤。Executor 沿用同一提示词，直接将重规划正文作为 `request_help` 的工具结果读取，再继续执行。[当前执行协议](src/toolkit/README.md#统一提示词)
+
+v0.4 实机接受了初始整题计划。Executor 正确关注样品 O，接线后看到灯灭，下一步直接分类。初始计划把灯不亮作为不导电的依据，未给出确认电路有效或复查读数的条件。任务在分类后原生失败，期间未触发求助。这个案例可用于审核分类前的证据要求，以及 Executor 何时把不确定读数识别为阻塞。还需配对对照才能区分 Planner 文案和 Executor 局部判断的影响。[ScienceWorld 实跑记录](experiments/sciworld-stage-delegation/README.md#v04-实机验收)
+
+研究者审核轨迹后要求把 Executor 用户消息与运行器记录分开。首条消息分别给出题面、可选初始场景、初始计划和动作候选。动作反馈给出观察原文和候选，求助可摘录观察。阶段委派按执行时点交付计划，初始计划随首条消息交付，修订计划随求助结果交付。按 `query`、`observation`、`thought` 划分注入位置属于固定计划实验的对照设置。[当前消息格式](src/toolkit/README.md#统一提示词) · [固定计划注入实现](src/toolkit/prompts/plan_injection.py)
+
+四题实跑验证了新版消息的实际呈现。双报纸题三次求助，Planner 先建议重新接近家具，后改成分趟存放。导电题在读数无法确认时求助，Planner 要求先用对照电路确认灯和电源可用。两题都收到修订并继续，最后到达动作预算。此次已观察到自然求助和同会话更新，成功率与返工变化仍需配对对照。[四题交互验收](experiments/alfworld-stage-delegation/README.md#v04-四题交互验收)
+
+审核四题轨迹后，研究者指定初始规划的题面与初始场景均由 user 消息提供，使用 `<task>` 和 `<observation>`。四次旧版重规划请求中的 `active_stage` 重复了整题目标，`remaining_plan` 保存的是上次下发的整份计划。双报纸题首次求助时，旧计划仍含已完成的拾取动作。[实际交互](experiments/alfworld-stage-delegation/README.md#v04-四题交互验收)
+
+根据双报纸和导电题的求助草稿，研究者确认重规划 user 消息由题面、求助和执行证据组成，并先附上一次下发的计划。Planner 根据观察判断进度。证据中的动作与观察按发生顺序排列并保留原编号。Executor 只读观察内容，可在求助时摘录观察，运行器负责关联原编号。两条草稿展示了相应证据能够交代的阻塞，旧计划是否改善修订仍待比较。[当前消息格式](src/toolkit/README.md#统一提示词)
+
+新版复验在双报纸题上取得三条真实重规划请求。第一次求助正文为 `test`。事件 #44 用实际拾取失败和手持状态支撑求助，事件 #59 发出新版请求后收到截断回复。导电题本次全程未求助。后续可分别审核请求提供的证据和模型回复的有效性。[重规划 user 消息复验](experiments/alfworld-stage-delegation/README.md#重规划-user-消息复验)
+
+研究者要求初始规划和重规划直接输出编号步骤。四题各跑一次，共取得 14 条符合该格式的 Planner 回复。最长回复为 874 个输出 token。导电题和冷却盘子题都出现了在尚可尝试动作时继续求助的情况。两类轨迹提供了下一轮审核的分界，先看工具调用是否对应实际阻塞，再看 Planner 的回复能否推进任务。[编号步骤四题复验](experiments/alfworld-stage-delegation/README.md#无标签编号步骤四题复验)
+
+研究者在四题复验后恢复双块输出。初始规划和重规划先给 `<think>`，再给含编号步骤的 `<plan>`。运行器向 Executor 交付计划正文，在轨迹中保留 Planner 原始回复。[当前消息格式](src/toolkit/README.md#统一提示词)
+
+恢复双块要求的实跑中，10 次重规划均以 `stop` 结束，但都缺少 `<think>` 开标签。导电题事件 #20 的正文还有孤立的 `</plan>`，运行器提取编号步骤时将它留在工具结果末尾。验收需分别看服务端结束原因、原始标签和交付给 Executor 的文本。[复验与原文](experiments/alfworld-stage-delegation/README.md#恢复双块输出四题复验)
+
+编号步骤那轮的 ALFWorld `dev/98` 在首次环境动作前求助五次。首次重规划列出了逐个搜索的家具。Executor 到达餐桌后才看到盘子，动作菜单随即出现拾取选项（事件 #37）。研究者要求把搜索、导航和选动作交给 Executor，并让重规划明确允许保留原计划。现用 `<plan>KEEP</plan>` 表达保留。Planner 仅在执行证据支持改变高层路线时给出修订，运行器把生效的计划交回同一会话。[冷却盘子原始轨迹](experiments/alfworld-stage-delegation/runs/numbered-steps-review-v04-20261208/alfworld-98/trial.json) · [当前消息格式](src/toolkit/README.md#统一提示词)
+
+新版实跑的四题都在第一个环境动作之前求助。冷却盘子题三次只发 `placeholder`，Planner 三次保留。Executor 事件 #5 的 `Thought` 已给出检查台面 1 的下一步，但同一回复发出的是 `request_help`。#13 又出现相同的动作意向与工具选择失配。Executor 直到 #18 才实际前往台面，第 8 步成功。研究者判断该现象属于 Executor 的求助决策。上一轮同题先执行且全程未求助。[冷却盘子原始轨迹](experiments/alfworld-stage-delegation/runs/keep-plan-review-v04-20261208/alfworld-98/trial.json)
+
+本轮十次生效的 `KEEP` 均交回了原计划。斜面题事件 #24 明确返回 `KEEP`，尾部有 `</plan>`，开标签缺失。该轮原始结果保留为缺评。当前运行器可在没有编号步骤时识别这一末尾标记，记录保留并沿用生效计划。[求助与 KEEP 核对](experiments/alfworld-stage-delegation/runs/keep-plan-review-v04-20261208/keep-decisions.md#斜面摩擦题-planner-事件-24)
+
+#### v0.4 定稿与推演收尾
+
+研究者确认以当前可运行版本结束小规模推演。已观察到初始计划下发、自然求助、修订与保留，以及同会话继续。提前求助与回复格式问题仍有实际案例。开发题中各轮使用了不同提示词，单次原生结果无法估计协议带来的成功率、返工或成本变化。已定稿的实现用于整题计划和同会话反馈。跨会话阶段交接仍是研究设计中的问题。[定稿协议](experiments/alfworld-stage-delegation/README.md#v04-定稿协议)
 
 ### PC 的职责与执行式验证
 
@@ -274,7 +306,7 @@ ScienceWorld 按相同设置单独复跑后，Planner 起初仍把测试和分�
 
 验证须区分执行取证、条件判断和终局评价。“自主执行以验证”是为待证条件选择多步调查／测试的候选职责，不是 verifier 一词的通用必要定义；多步执行也不自动保证证据充分。如果所有局部行动选择都算作 planning，就无法同时要求 Executor 自主取证而没有任何规划能力。可操作的边界应区分高层目标／路线选择与委派边界内的工具规划。
 
-当前 [`runtime.py`](src/toolkit/frameworks/runtime.py) 的 PC 每次 `_executor_step()` 后调用 `_plan_pc()`；[`pc_s/alfworld.py`](src/toolkit/prompts/pc_s/alfworld.py)由 Planner 判断阶段是否维持、完成或替换，Executor 交付一个动作。`verified` 是 Planner 判断，不是独立执行器验收。PE-D 则由 Executor 循环执行、原生调用 `request_plan`；[当时的提案](archive/PROPOSAL-v0.6.md#2-共同设定与框架选择)接受 PE-D-S 在可直接完成整任务时继续行动。因此两者当前控制流有差别，但并非“完整验证器”与“完整执行器”的比较。
+六配置的 [`runtime.py`](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/frameworks/runtime.py) 的 PC 每次 `_executor_step()` 后调用 `_plan_pc()`；[`pc_s/alfworld.py`](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/prompts/pc_s/alfworld.py)由 Planner 判断阶段是否维持、完成或替换，Executor 交付一个动作。`verified` 是 Planner 判断，不是独立执行器验收。PE-D 则由 Executor 循环执行、原生调用 `request_plan`；[当时的提案](archive/PROPOSAL-v0.6.md#2-共同设定与框架选择)接受 PE-D-S 在可直接完成整任务时继续行动。因此两者当时的控制流有差别，但并非“完整验证器”与“完整执行器”的比较。
 
 **《Planner Matters!》核查。** 阅读 [arXiv:2605.02168v1](https://arxiv.org/html/2605.02168v1) §3.1／§4.1、图 2、附录 A.3／A.6／A.9／A.11，并查看 PDF 第 3、21、22 页。Planner 初始生成步骤计划，后续结合旧计划、观察、动作和记忆给出更新及下一步；Actor 每次输出一个动作。附录 A.11 的更新模板为 `<plan>`／`<subgoal>`，允许建议 STOP；Actor 指令明确一次一个动作。图 2 的 DONE／STUCK／PENDING 不足以证明存在多步自主阶段 Verifier。论文另以 VLM-as-judge 评价完整轨迹，并报告冻结 Actor／记忆组件、只训练 Planner；在线 Actor 与事后评价器职责不同。
 
@@ -301,7 +333,7 @@ ScienceWorld 按相同设置单独复跑后，Planner 起初仍把测试和分�
 
 #### 四个运行问题
 
-**Q1　谁发起重规划？** 当前运行器按累计 Executor 调用数检查 `return_every`，格式错误也计数。ALFWorld 和 WebShop 的常用设置为两次，ScienceWorld 和 Terminal-Bench 正式配置为四次。EO 和 PE-S 在边界只写反馈，Executor 接着执行。PE-D 与 PC 在边界强制调用 Planner，可能改指令，也可能因 Planner 额度已满而提前停止。两步足以复现基线，却无法表达「第一步已推翻前提」或「第三步才能观察到结果」。[控制循环](src/toolkit/frameworks/control.py) · [采样配置](src/recipe/planner-centered/benchmark.py)
+**Q1　谁发起重规划？** 当前运行器按累计 Executor 调用数检查 `return_every`，格式错误也计数。ALFWorld 和 WebShop 的常用设置为两次，ScienceWorld 正式配置为四次。EO 和 PE-S 在边界只写反馈，Executor 接着执行。PE-D 与 PC 在边界强制调用 Planner，可能改指令，也可能因 Planner 额度已满而提前停止。两步足以复现基线，却无法表达「第一步已推翻前提」或「第三步才能观察到结果」。[控制循环](https://github.com/anxi710/plan-execute-optimization/blob/992311a/src/toolkit/frameworks/control.py) · [采样配置](https://github.com/anxi710/plan-execute-optimization/blob/992311a/src/recipe/planner-centered/benchmark.py)
 
 | 拟议配置 | 谁决定重新规划、何时决定 | Executor 接下来做什么 |
 | --- | --- | --- |
@@ -316,7 +348,7 @@ PE-D 中，Executor 通过原生 `request_plan` 调用触发重规划。工具�
 
 **Q2　初次规划和重规划应共用什么？** 现行动态指令反复要求剩余整体计划。下一版的 PE-D-F 复核求助理由并决定是否修订剩余路线，PE-D-S 根据触发原因给下一子计划。PC-S 和 PC-F 共用两个明确的阶段。**Initial Sub-Plan Generation** 首次确定当前阶段，PC-S 生成首个子计划，PC-F 生成带编号的完整计划并指定第一个生效的子计划。**Continuous Execution Monitoring** 在每次实际动作得到环境反馈后由 Planner 判断维持、转段或修订。两阶段都先判断再交付，公开输出先给能回查的简短判断依据，计划只写待做工作。旧轨迹中“确认马克杯已放入柜子”属于核对事项，观察即使证实放入，也不足以证明它满足 `cup` 类别。[当前 PC 模板组织](src/toolkit/README.md#四种运行框架) · [旧任务 58](experiments/planner-centered/finish-advice.md)
 
-**Q3　下一次决策真正要读什么？** 当前动态 Planner 每次收到初始观察、全部累计公开观察和最近一段动作与观察。初始观察在模板和累计事实中重复，最近一段也在两个字段中重复；上一轮实际委派的 `stage_objective` 却未显式送回 Planner。Executor 每步重发完整 `state.history`，包含旧指令、旧动作菜单和整段模型回答。WebShop 当前两处入口都指定 `observation_mode="text"`，模型看到的是商品页面文本，长列表和菜单仍会反复发送。若每步增加约 *b* 个 token，*T* 步下来仅 Executor 历史输入就约为 *bT(T+1)/2*。现有请求字节上限只能拒绝超长输入。这是增长关系，尚无新协议的实测 token 节省值。[Planner 输入](src/toolkit/frameworks/control.py) · [Executor 输入](src/toolkit/rollout/session.py) · [WebShop 配置](src/recipe/planner-centered/webshop_benchmark.py) · [请求字节检查](src/recipe/planner-centered/run.py)
+**Q3　下一次决策真正要读什么？** 当前动态 Planner 每次收到初始观察、全部累计公开观察和最近一段动作与观察。初始观察在模板和累计事实中重复，最近一段也在两个字段中重复；上一轮实际委派的 `stage_objective` 却未显式送回 Planner。Executor 每步重发完整 `state.history`，包含旧指令、旧动作菜单和整段模型回答。WebShop 当前两处入口都指定 `observation_mode="text"`，模型看到的是商品页面文本，长列表和菜单仍会反复发送。若每步增加约 *b* 个 token，*T* 步下来仅 Executor 历史输入就约为 *bT(T+1)/2*。现有请求字节上限只能拒绝超长输入。这是增长关系，尚无新协议的实测 token 节省值。[Planner 输入](https://github.com/anxi710/plan-execute-optimization/blob/992311a/src/toolkit/frameworks/control.py) · [Executor 输入](src/toolkit/rollout/session.py) · [WebShop 配置](https://github.com/anxi710/plan-execute-optimization/blob/992311a/src/recipe/planner-centered/webshop_benchmark.py) · [请求字节检查](https://github.com/anxi710/plan-execute-optimization/blob/992311a/src/recipe/planner-centered/run.py)
 
 建议完整事件与原文留作可回放轨迹，模型输入按角色生成有界视图：
 
@@ -329,7 +361,7 @@ PC-S 的监控输入保留全部已验证子计划及其依据、当前子计划
 
 本地核对了模型调用入口。verl-agent 的默认训练 rollout 逐步从本轮观察构造单条 user 消息，经 chat template 编码后交给生成 worker。verl-agent-system 的外部 Executor 在每步把本轮格式化观察与当前 metaplan 组成一条 user 消息，调用 Chat Completions。WebShop 的环境模板可在单条消息内带最近 K 次交互，默认 K=2，带历史的提示超过 13,000 个字符时当轮去掉历史。本仓库的 Executor 则直接把累计 `state.history` 作为请求的 `messages`。命中前缀缓存仍占上下文长度，是否命中及实际成本须按模型返回的 usage 核对。窗口长度与重规划时机可以独立选择。[verl-agent rollout](https://github.com/langfengQ/verl-agent/blob/796ed310287fa605c9292a0fce07a86d79fde05e/agent_system/multi_turn_rollout/rollout_loop.py) · [上游 WebShop 窗口](https://github.com/langfengQ/verl-agent/blob/796ed310287fa605c9292a0fce07a86d79fde05e/agent_system/environments/env_manager.py#L464-L505) · [本仓库 Executor 请求](src/toolkit/rollout/session.py)
 
-**Q4　谁解析 `<decision>`？** 现行 PE-D/PC 在运行器中解析 JSON，PE-D 下发计划正文，PC 重建阶段请求但仍将其序列化进 Executor 的消息。PE-S 在缺少 `<plan>` 时可把整段非空回复当作计划。新工具协议要求 Harness 解析决定、参数与结果，分别给目标角色渲染任务文字、具体动作和公开反馈。原生 API 的工具定义、参数与调用配对仍属于传输协议，跨角色内容不嵌入整段请求 JSON。更细的格式兼容问题按 P10 暂缓。[解析与下发](src/toolkit/frameworks/control.py) · [PE-S 回退](src/toolkit/prompts/plans.py)
+**Q4　谁解析 `<decision>`？** 现行 PE-D/PC 在运行器中解析 JSON，PE-D 下发计划正文，PC 重建阶段请求但仍将其序列化进 Executor 的消息。PE-S 在缺少 `<plan>` 时可把整段非空回复当作计划。新工具协议要求 Harness 解析决定、参数与结果，分别给目标角色渲染任务文字、具体动作和公开反馈。原生 API 的工具定义、参数与调用配对仍属于传输协议，跨角色内容不嵌入整段请求 JSON。更细的格式兼容问题按 P10 暂缓。[解析与下发](https://github.com/anxi710/plan-execute-optimization/blob/992311a/src/toolkit/frameworks/control.py) · [PE-S 回退](src/toolkit/prompts/plans.py)
 
 #### 审查页 P1–P14 的回应
 
@@ -341,7 +373,7 @@ PC-S 的监控输入保留全部已验证子计划及其依据、当前子计划
 
 **P4　规划求助与单步执行怎样返回？** 动态 PE 由 Executor 在需要规划的时刻调用规划工具，参数带原因及必要公开证据。工具返回可读的完整剩余计划或下一子计划；这次求助不执行环境动作。PC 采用固定调用顺序，每个非终局轮由运行器直接调用 Executor 执行一个环境动作，并把实际动作与环境反馈送回 Planner，不需要模型发起 function calling。此前用“工具”统一描述两类角色调用，研究者已明确 PC 不需要这层封装。两类调用都不需要另设阶段返回动作，也不会把阶段返回误发为整任务 `finish`。见 P3、P6。
 
-**P5　Planner 有没有足够证据宣告任务结束？** 核查了四套正式旧运行实际保存的 965 条 PC 轨迹。环境结束前被接受的三次 `finish` 全部来自 ALFWorld，三条原生奖励都为 0。Planner 分别把 `handtowel` 当作 `cloth`、`mug` 当作 `cup`、`butterknife` 当作 `knife`。日志能证明操作了相应物品，无法证明该物品满足目标类别。反过来，在被提示环境已经结束之后，ALFWorld 的 118 条有效收尾都得到 1 分；这取决于调用时点和样本，无法据此估计主动识别终局的能力。WebShop 也有收尾称全部满足、原生分数只有 0.4 的轨迹。P6 确定有原生终止信号时由环境判终，模型意见可保留供分析。三条主动叫停无法估计模型的一般误停率。[结束建议原文、同轮证据、事件编号与评分](experiments/planner-centered/finish-advice.md)
+**P5　Planner 有没有足够证据宣告任务结束？** 核查了 ALFWorld、WebShop 和 ScienceWorld 正式旧运行实际保存的 919 条 PC 轨迹。环境结束前被接受的三次 `finish` 全部来自 ALFWorld，三条原生奖励都为 0。Planner 分别把 `handtowel` 当作 `cloth`、`mug` 当作 `cup`、`butterknife` 当作 `knife`。日志能证明操作了相应物品，无法证明该物品满足目标类别。反过来，在被提示环境已经结束之后，ALFWorld 的 118 条有效收尾都得到 1 分；这取决于调用时点和样本，无法据此估计主动识别终局的能力。WebShop 也有收尾称全部满足、原生分数只有 0.4 的轨迹。P6 确定有原生终止信号时由环境判终，模型意见可保留供分析。三条主动叫停无法估计模型的一般误停率。[结束建议原文、同轮证据、事件编号与评分](experiments/planner-centered/finish-advice.md)
 
 **P6　终止与预算已确认。** 闭合任务按原生终局结束。此前允许终局后至多一次 Planner 只读收尾，研究者后续已撤回该要求：当前环境终局或预算停止后直接记录结果，不额外调用 Planner。开放任务按环境已定义的提交接口交付，验收缺席记待验；模型自然语言不参与终局判定，不预设完成声明或关键词检测。常规 Planner 调用、真实环境步、token 与耗时分别记账；已完成实验的原有收尾成本仍保留。采用真实派发的环境交互作主预算，取消独立 Planner 总额度，无动作往返设界以防空转，模型不可见剩余额度。末步先处理已发生的原生终局或验收。见 P3、P4、P5、P14。
 
@@ -365,26 +397,26 @@ PC-S 的监控输入保留全部已验证子计划及其依据、当前子计划
 
 ### Function Tool 的定义与执行绑定
 
-当前工作区使用 `two-phase-v3`。[单次运行状态 `FrameworkRun`](src/toolkit/frameworks/runtime.py) 复用执行会话，显式区分初始规划和后续循环。只有 PE-D 的 Executor 使用 `FunctionTool` 请求在线规划；Planner 通过普通 JSON 交付计划，PC 直接调用 Executor。`tools=[...]` 声明与 `invoke_tool()` 分发共用同一工具定义，不另建工具控制流程。旧数据和既有静态页面原样保留，当前代码只运行及读取 v3；旧控制器、字段回退和旧实验读取／评分回填已删除。重现历史需检出对应源码。[工具绑定](src/toolkit/frameworks/tools.py) · [框架入口](src/toolkit/README.md#四种运行框架) · [请求适配](src/recipe/planner-centered/run.py)
+六配置后续采用 `two-phase-v3`。[单次运行状态 `FrameworkRun`](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/frameworks/runtime.py) 复用执行会话，显式区分初始规划和后续循环。只有 PE-D 的 Executor 使用 `FunctionTool` 请求在线规划；Planner 通过普通 JSON 交付计划，PC 直接调用 Executor。`tools=[...]` 声明与 `invoke_tool()` 分发共用同一工具定义，不另建工具控制流程。旧数据和既有静态页面原样保留，当时的代码只运行及读取 v3；旧控制器、字段回退和旧实验读取／评分回填已删除。重现历史需检出对应源码。[工具绑定](src/toolkit/frameworks/tools.py) · [框架入口](src/toolkit/README.md#四种运行框架) · [请求适配](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/recipe/planner-centered/run.py)
 
 研究者进一步明确了 PE-D 与 PC 的两阶段控制流：先生成初始规划，再进入持续执行与监测。两种框架在第二阶段采用不同的调用机制：PE-D 的 Executor 按需通过原生工具调用请求规划；PC 每个非终局轮固定调用 Executor 一次，不需要模型工具调用。
 
-研究者明确 Planner 角色说明使用任务类型，不直接填 benchmark 名称：ALFWorld 为 `household`、SciWorld 为 `scientific`、WebShop 为 `shopping`。当前领域说明直接写在各配置的 benchmark 模块中；Terminal-Bench 保留已有说明。已完成 run02 的原始提示和成绩保留，不将后续文案追溯应用到历史运行。[提示词组织与加载](src/toolkit/README.md#统一提示词)
+研究者明确 Planner 角色说明使用任务类型，不直接填 benchmark 名称：ALFWorld 为 `household`、SciWorld 为 `scientific`、WebShop 为 `shopping`。当时的领域说明直接写在各配置的 benchmark 模块中。已完成 run02 的原始提示和成绩保留，不将后续文案追溯应用到历史运行。[提示词组织与加载](src/toolkit/README.md#统一提示词)
 
 研究者删除初始规划与持续监测的英文阶段标题，不再将它们提供给 Planner。初始／后续任务说明和两阶段调用顺序继续由运行器选择，阶段信息仅记在日志 `planner_phase` 的 `initial_planning`／`execution_monitoring` 中。后续又取消终局后的自动 Planner review，当前不再记录新的 `terminal_review`；旧轨迹中的收尾标记与成本保留。这些改动同步清理相关提示与测试依赖，历史轨迹与页面不回改。
 
-PC 的提示组织保留 full/sub × initial/monitor 四份独立文案。Full 与 Sub 分别位于 `prompts/pc_f/<benchmark>.py` 和 `prompts/pc_s/<benchmark>.py`，模块内使用相同的 `PLANNER_INITIAL_PROMPT`／`PLANNER_MONITOR_PROMPT` 字段。监测提示按反馈判断、阶段处理与输出字段组织，不再字面叠加两套规则。研究者明确：若证据表明当前目标无法推进，可以舍弃并重新规划；Full 重规划剩余目标，Sub 直接给出新目标。Full 同时区分阶段是否改变与整体计划是否修订，保持当前阶段也可修改未来计划。被移除或改写的未完成目标原文留在 `discarded_stages`，当前阶段的状态与证据留在 `stage_result`，不将舍弃记为完成，也不把后续目标都标成受阻。运行器从所选模块读取角色和格式要求，再加入历史、当前状态和动态 JSON 字段契约。保留研究者已经完成的非 PC 文案删减；PC 四份文案仅迁移，继续待审，本轮目录调整未重采实验。[Full 模板](src/toolkit/prompts/pc_f/alfworld.py) · [Sub 模板](src/toolkit/prompts/pc_s/alfworld.py) · [记录边界](src/toolkit/README.md#四种运行框架)
+PC 的提示组织保留 full/sub × initial/monitor 四份独立文案。Full 与 Sub 分别位于 `prompts/pc_f/<benchmark>.py` 和 `prompts/pc_s/<benchmark>.py`，模块内使用相同的 `PLANNER_INITIAL_PROMPT`／`PLANNER_MONITOR_PROMPT` 字段。监测提示按反馈判断、阶段处理与输出字段组织，不再字面叠加两套规则。研究者明确：若证据表明当前目标无法推进，可以舍弃并重新规划；Full 重规划剩余目标，Sub 直接给出新目标。Full 同时区分阶段是否改变与整体计划是否修订，保持当前阶段也可修改未来计划。被移除或改写的未完成目标原文留在 `discarded_stages`，当前阶段的状态与证据留在 `stage_result`，不将舍弃记为完成，也不把后续目标都标成受阻。运行器从所选模块读取角色和格式要求，再加入历史、当前状态和动态 JSON 字段契约。保留研究者已经完成的非 PC 文案删减；PC 四份文案仅迁移，继续待审，本轮目录调整未重采实验。[Full 模板](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/prompts/pc_f/alfworld.py) · [Sub 模板](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/prompts/pc_s/alfworld.py) · [记录边界](src/toolkit/README.md#四种运行框架)
 
 | 框架 | 第一阶段 | 第二阶段的控制流 |
 | --- | --- | --- |
 | PE-D | 直接调用 Planner，交付初始规划。范围仍按 F/S 配置。 | Executor 执行任务并观察反馈；调用 `request_plan` 时转入 Planner，工具结果返回后由 Executor 继续执行。 |
 | PC | Planner 先完成初始规划。 | 按当前规划直接调用 Executor 执行一步，获取环境反馈；环境未终止时由 Planner 监测并维持或更新规划，再进入下一次执行。 |
 
-此前的工具协议强制 Executor 请求初始计划，并把 PC 初始规划与首步委派合在 `execute_step` 中。这个封装不是 PC 的架构要求。当前两阶段实现已去掉强制求助开场和执行工具：初始 Planner 完成交付后才调用 Executor；PC 后续只在实际反馈之后监测。[两阶段运行流程](src/toolkit/frameworks/runtime.py)
+此前的工具协议强制 Executor 请求初始计划，并把 PC 初始规划与首步委派合在 `execute_step` 中。这个封装不是 PC 的架构要求。两阶段实现去掉了强制求助开场和执行工具：初始 Planner 完成交付后才调用 Executor；PC 后续只在实际反馈之后监测。[两阶段运行流程](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/frameworks/runtime.py)
 
 PE-D 收到 `request_plan` 才进入在线规划分支，返回结果与原调用 ID 配对；PC 按固定循环直接推进 Planner 与 Executor。工具对象只负责实际需要的声明与 handler 绑定。消息配对、参数和证据验证、持久环境、上下文、实际动作预算、日志与终局判定继续由运行会话承担。`deliver_plan`、`execute_step` 与 `submit_task` 不再作为模型工具。JSON 交付只增加完成此流程必需的对象解码，P10 的扩展解析策略仍延后。
 
-PC 每个非终局轮必须执行一次 Executor，任务终止与成败依据执行后的环境反馈，不由 Planner 是否调用工具或自行宣告完成决定。预算耗尽和外部故障仍记为运行停止，不能替代环境成功。环境明确终局或预算停止后直接记录结果，不再额外调用 Planner；终止依据环境的 done／原因，中间奖励不单独触发停止。模型文本不作为完成信号，不进行自然语言关键词校验。ALFWorld 直接采用原生环境结果；Terminal-Bench 已有的提交工作区与 Harbor 原生测试路径单列，不为当前任务新增验收环节。先前列出的“PC 不调用工具时如何继续”源于把统一叙述误当作必需的工具接口，已撤回。研究者已授权实施和同一 `dev/2` 六配置实机验收，每组最多 20 个真实环境步；当前代码和离线契约检查对应这一两阶段目标。
+PC 每个非终局轮必须执行一次 Executor，任务终止与成败依据执行后的环境反馈，不由 Planner 是否调用工具或自行宣告完成决定。预算耗尽和外部故障仍记为运行停止，不能替代环境成功。环境明确终局或预算停止后直接记录结果，不再额外调用 Planner；终止依据环境的 done／原因，中间奖励不单独触发停止。模型文本不作为完成信号，不进行自然语言关键词校验。ALFWorld 直接采用原生环境结果。先前列出的“PC 不调用工具时如何继续”源于把统一叙述误当作必需的工具接口，已撤回。研究者已授权实施和同一 `dev/2` 六配置实机验收，每组最多 20 个真实环境步；当前代码和离线契约检查对应这一两阶段目标。
 
 新实机的六配置均在 4 个真实环境步后获奖励 1。PE-D-S 在找到、拿起遥控器后分别触发 `request_plan`，结果与调用 ID 配对。初始子计划为定位，随后交付拿取、移动到沙发；Executor 移动后直接完成放置，没有第三次求助。研究者接受这一最终轨迹：Executor 驱动整任务，能够直接完成目标时，无需为阶段形式追加规划。研究者同时明确工具说明暂不修改，不据本例另定通用触发规则或加入阶段门控，也不再将该样本列为待修复缺口。当时两种 PC 均验证固定单步循环和终局后的唯一只读收尾，无模型工具；该收尾策略现已取消，原有调用与成本保留。PC-F 首次规划超时保留归档，恢复后成功。PE-D-F 只有初始规划，在线复核或修订分支仍未得到实机验收。本次运行不构成成功率、成本优势或学习收益证据。[实机记录](experiments/planner-centered/README.md#两阶段运行协议)
 
@@ -401,7 +433,7 @@ PC 每个非终局轮必须执行一次 Executor，任务终止与成败依据�
 
 `Agent.as_tool()` 的运行边界需要另行核对。OpenAI 的实现会启动嵌套 `Runner.run()`，AutoGen 的 `AgentTool` 也启动一次子任务运行；它们不会自动保持本项目“同一环境中执行一步即返回”的约定。当前 PC 不采用这类封装，环境持续、上下文刷新、成本与事件记录仍由会话维护。[OpenAI 实现](https://github.com/openai/openai-agents-python/blob/6c4e4a29cd08eef454db6980d74da6afc8939d24/src/agents/agent.py#L646) · [AutoGen 实现](https://github.com/microsoft/autogen/blob/main/python/packages/autogen-agentchat/src/autogen_agentchat/tools/_task_runner_tool.py#L20-L44)
 
-此前仅整理绑定和命名时，七份离线记录在忽略时间字段后与旧实现一致；该证据只证明了当时的行为保持。本轮改变调用顺序与消息格式，使用新协议身份并按两阶段契约验收，不能再要求与旧记录逐请求等价。旧运行的原始消息、工具调用和评分保留。[工具绑定检查](src/toolkit/tests/test_function_tools.py) · [两阶段检查](src/toolkit/tests/test_framework_runtime.py)。除 OpenAI 的固定 commit 链接外，上表其余源码指向核查时的默认分支，后续实现与行号可能变化。
+此前仅整理绑定和命名时，七份离线记录在忽略时间字段后与旧实现一致；该证据只证明了当时的行为保持。本轮改变调用顺序与消息格式，使用新协议身份并按两阶段契约验收，不能再要求与旧记录逐请求等价。旧运行的原始消息、工具调用和评分保留。[工具绑定检查](src/toolkit/tests/test_function_tools.py) · [两阶段检查](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/tests/test_framework_runtime.py)。除 OpenAI 的固定 commit 链接外，上表其余源码指向核查时的默认分支，后续实现与行号可能变化。
 
 ### 实机轨迹审阅：上下文与输出格式
 
@@ -418,7 +450,7 @@ PC 每个非终局轮必须执行一次 Executor，任务终止与成败依据�
 | JSON 与 thinking_summary | 普通响应要求 JSON，`thinking_summary` 必填，是实现契约。 | 当前字段改为 `assessment`，计划内部保留 JSON。研究者提出以 `<think>` 和 `<plan>` 划分文本，最终标签表示仍待讨论。 |
 | Verified phases | 整段当轮 `thinking_summary` 被归档并回放，已完成阶段夹带未来工作。 | 模型输入只保留阶段目标、完成条件与证据引用，原始判断留日志。`verified` 是 Planner 判断；单独的语义 verifier 曾讨论但尚未引入。 |
 
-上下文与编号实现见[运行实现](src/toolkit/frameworks/runtime.py)，格式约定见 [Planner 模板组织](src/toolkit/README.md#统一提示词)。标签可以划分公开判断、规划和动作，但不等同于服务端单独返回的推理内容；本批请求 `reasoning_effort: none` 后用量仍报告非零推理 token，不能据请求值断言实际已关闭。PE-D 求助继续是原生 `tool_calls`，不因普通文本格式选择而改为伪工具命令。
+上下文与编号实现见[运行实现](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/frameworks/runtime.py)，格式约定见 [Planner 模板组织](src/toolkit/README.md#统一提示词)。标签可以划分公开判断、规划和动作，但不等同于服务端单独返回的推理内容；本批请求 `reasoning_effort: none` 后用量仍报告非零推理 token，不能据请求值断言实际已关闭。PE-D 求助继续是原生 `tool_calls`，不因普通文本格式选择而改为伪工具命令。
 
 上下文容量管理与自动压缩分开。当前 Toolkit 提供 `context_window.max_input_tokens`，默认 `null`，研究者明确先不设数值。单次 prompt 正文嵌入按时间排列的完整交互；配置上限后，按角色持续淘汰最早的完整单元，不因固定前缀缩短重新补回已淘汰项，必要引用可明确保护。当前任务、计划或阶段、当前观察和正在交接的原生工具消息保留；这些内容本身放不下时记录窗口错误，不发送请求。没有模型摘要，完整原始日志不变。
 
@@ -436,7 +468,7 @@ PE-D-F 本次只验证了初始规划和正常执行。后续需在公开反馈�
 
 首次 v3 采样（01）的[六配置单任务轨迹](experiments/planner-centered-v2/README.md#本轮单任务实机验收)已生成，未修改提示或补跑。五组 4 步成功，PC-F 在首次监测时将阶段 2 具体化为从 `coffeetable 1` 拾取，重发 `full_plan` 却漏 `revision_reason`，被现行契约拒绝；这不是原生环境失败。当前实现按完整计划结构变化识别修订，因此也覆盖措辞变化和位置具体化。是否接受这种边界、是否将阶段更新和路线修订区分，留待研究者审阅真实输出，不在本轮自行更改。两种 PE-D 本轮均未求助，原生交接分支仍未实机覆盖。
 
-核对 PC-F 事件 8 的实际请求，提示确有「Only provide full_plan again when you revise the route, with revision_reason.」，但只将该字段关联到路线修订，没有说明任意措辞变化或已知位置具体化也强制需要理由。该次 JSON 字段契约的 `required` 仅含 `assessment`，没有表达条件必需；运行器则对变化后的 `full_plan` 一律要求非空 `revision_reason`。因此本次拒绝符合代码，却暴露了提示语义与判定范围没有对齐，不能仅归因为 Planner 遗漏已明确约定的字段。[当时实际请求](experiments/planner-centered-v2/runs/v3-deepseek-dev2-01/report.html) · [判定](src/toolkit/frameworks/runtime.py)
+核对 PC-F 事件 8 的实际请求，提示确有「Only provide full_plan again when you revise the route, with revision_reason.」，但只将该字段关联到路线修订，没有说明任意措辞变化或已知位置具体化也强制需要理由。该次 JSON 字段契约的 `required` 仅含 `assessment`，没有表达条件必需；运行器则对变化后的 `full_plan` 一律要求非空 `revision_reason`。因此本次拒绝符合代码，却暴露了提示语义与判定范围没有对齐，不能仅归因为 Planner 遗漏已明确约定的字段。[当时实际请求](experiments/planner-centered-v2/runs/v3-deepseek-dev2-01/report.html) · [判定](https://github.com/anxi710/plan-execute-optimization/blob/6f531c6/src/toolkit/frameworks/runtime.py)
 
 研究者随后授权先明确 `revision_reason` 的 JSON 字段要求：修改后整体计划和非空理由放在同一个 JSON，首次规划不要求理由，只转到已有阶段时省略整体计划。本轮按现有代码将任意计划内容变化视为修改，不重新定义路线修订，也不增加回退或重试。
 
@@ -446,15 +478,15 @@ PE-D-F 本次只验证了初始规划和正常执行。后续需在公开反馈�
 
 ### Planner 能力说明与动作接口
 
-规划粒度与动作信息的可见范围分别定义。高层 Planner 负责子目标、前提依赖、取证和路线调整，需要了解 Executor 的能力与约束；知道动作接口本身不使它成为低层策略。原 ALFWorld 与 ScienceWorld 模板直接列出原子命令，并以执行者口吻描述，存在诱导逐动作规划的风险。按研究者要求，四环境的独立计划模板参考本地 `verl-agent-system` 的抽象 global plan 写法，改为子目标、前提和证据要求，删除具体命令指令；这些模板现保存在 `pe_s/` 各 benchmark 模块的 `PLANNER_TEMPLATE` 中。动态候选目录只加入 Executor 消息，Planner 接收原始公开观察与已执行动作；职责分离同时落实在提示词和输入构造中。[当前固定计划模板](src/toolkit/prompts/pe_s/alfworld.py) · [规划职责](PROPOSAL.md)
+规划粒度与动作信息的可见范围分别定义。高层 Planner 负责子目标、前提依赖、取证和路线调整，需要了解 Executor 的能力与约束；知道动作接口本身不使它成为低层策略。原 ALFWorld 与 ScienceWorld 模板直接列出原子命令，并以执行者口吻描述，存在诱导逐动作规划的风险。按研究者要求，四环境的独立计划模板参考本地 `verl-agent-system` 的抽象 global plan 写法，改为子目标、前提和证据要求，删除具体命令指令；这些模板现保存在 `prompts/` 各 benchmark 模块的 `PLANNER_TEMPLATE` 中。动态候选目录只加入 Executor 消息，Planner 接收原始公开观察与已执行动作；职责分离同时落实在提示词和输入构造中。[当前固定计划模板](src/toolkit/prompts/alfworld.py) · [规划职责](PROPOSAL.md)
 
 动作语法模板、动作与对象的候选组合、当前状态的有效动作须分开。按本轮实际依赖核查，ALFWorld 0.4.2 的 TextWorld 后端返回 `info["admissible_commands"]`；ScienceWorld 1.2.3 提供 `get_possible_actions()` 模板、包含无效项的 `get_possible_action_object_combinations()`，以及 `get_valid_action_object_combinations()` 和 `info["valid"]`。当前适配器将 ALFWorld 与 ScienceWorld 原生 reset/step 返回的有效列表提供给 Executor，ALFWorld 缓存更新方式参考 verl-agent。WebShop `64fa2a5` 的 `get_available_actions()` 从当前页面提取搜索框与可点击标签，也经统一接口提供给 Executor。四种框架沿用同一后端的相同规则；候选不保证动作推进任务或购物成功。[ALFWorld 接口](https://github.com/alfworld/alfworld/blob/0.4.2/alfworld/agents/environment/alfred_tw_env.py) · [ScienceWorld 接口](https://github.com/allenai/ScienceWorld/blob/1.2.3/scienceworld/scienceworld.py) · [WebShop 接口](https://github.com/princeton-nlp/WebShop/blob/64fa2a5c15c7daa698b9ac93f5bb5437b634c9bd/web_agent_site/envs/web_agent_text_env.py)
 
-静态 Executor 模板不保存具体动作清单；当前列表在构造最终请求时以 `Available actions: ...` 动态加入。普通 rollout 的 reset/step 经 `BaseEnv._executor_feedback()` 注入，框架的 `_executor_context()` 从环境读取当步列表后注入，二者共用 `render_action_feedback()`。此前工具协议的七项离线检查及六配置夹具确认了 23 次 Executor 请求只含当步列表；两阶段协议继续检查相同的角色可见性和刷新边界。夹具是合成输入检查，不是新的模型或后端实测。[渲染函数](src/toolkit/prompts/templates.py) · [普通 rollout](src/toolkit/envs/base.py) · [框架请求](src/toolkit/frameworks/runtime.py)
+静态 Executor 模板不保存具体动作清单；当前列表在构造最终请求时以 `Available actions: ...` 动态加入。普通 rollout 的 reset/step 经 `BaseEnv._executor_feedback()` 注入，框架的 `_executor_context()` 从环境读取当步列表后注入，二者共用 `render_action_feedback()`。此前工具协议的七项离线检查及六配置夹具确认了 23 次 Executor 请求只含当步列表；两阶段协议继续检查相同的角色可见性和刷新边界。夹具是合成输入检查，不是新的模型或后端实测。[渲染函数](src/toolkit/prompts/templates.py) · [普通 rollout](src/toolkit/envs/base.py) · [框架请求](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/frameworks/runtime.py)
 
 真实请求证据来自 2026-11-20 保存的 `native-tools-magpie-dev2`：抽样 EO、PC-F、PE-D-S 共 13 次 Executor 请求均含列表，动作后列表与环境反馈记录一致。PC-F 的 event 11 出现 `take remotecontrol 3 from coffeetable 1`，拾取后的 event 19 改为包含 `examine remotecontrol 3` 与放置动作。反之，旧正式运行 `alfworld-test-01` 的 EO 轨迹 `m1-t1-eo` 在 event 3 的完整请求中只有静态行动要求，未附 `Available actions` 列表。因此，旧结果页可能确实没有清单，不能据此判断当前代码仍缺失。旧正式运行仅抽查这一条，不外推整批；历史 prompt 保留原样，该次动作列表核查未调用模型或重跑实验。[实机 PC-F 原始请求](experiments/planner-centered/runs/native-tools-magpie-dev2/trials/m1-t2-pc-f.json) · [旧正式 EO 原始请求](experiments/planner-centered/runs/alfworld-test-01/trials/m1-t1-eo.json)
 
-原手写列表存在实际不匹配：核查 ALFWorld 测试清单中 task 0 与首个灯下查看任务的游戏内嵌 grammar，`ToggleObject` 使用 `use {o}`，旧模板却写 `toggle {obj} {recep}`，适配器没有对应转换。旧列表还遗漏 `look`、`inventory`、`examine`；ScienceWorld 旧列表同样不完整，容器内部检视应区分 `look in` 与 `look at`。这些是静态源码与游戏定义核查，不代表已重测所有任务。当前 Executor 改用环境候选，不再维护手写目录。Terminal-Bench 保留实际 shell 执行和 `finish` 接口，不伪造有限候选列表。动态有效列表提供额外的状态可行动性信息，不等同于 expert plan 或 gold path。本次协议改动没有重跑旧实验，也未核验对既有比较的影响；历史原始 prompt 和结果保留。[ALFWorld 清单](experiments/planner-centered/runs/alfworld-test-01/manifest.json) · [ALFWorld 适配器](src/toolkit/envs/alfworld_env.py) · [ScienceWorld 适配器](src/toolkit/envs/sciworld_env.py) · [WebShop 适配器](src/toolkit/envs/webshop_env.py)
+原手写列表存在实际不匹配：核查 ALFWorld 测试清单中 task 0 与首个灯下查看任务的游戏内嵌 grammar，`ToggleObject` 使用 `use {o}`，旧模板却写 `toggle {obj} {recep}`，适配器没有对应转换。旧列表还遗漏 `look`、`inventory`、`examine`；ScienceWorld 旧列表同样不完整，容器内部检视应区分 `look in` 与 `look at`。这些是静态源码与游戏定义核查，不代表已重测所有任务。当前 Executor 改用环境候选，不再维护手写目录。动态有效列表提供额外的状态可行动性信息，不等同于 expert plan 或 gold path。本次协议改动没有重跑旧实验，也未核验对既有比较的影响；历史原始 prompt 和结果保留。[ALFWorld 清单](experiments/planner-centered/runs/alfworld-test-01/manifest.json) · [ALFWorld 适配器](src/toolkit/envs/alfworld_env.py) · [ScienceWorld 适配器](src/toolkit/envs/sciworld_env.py) · [WebShop 适配器](src/toolkit/envs/webshop_env.py)
 
 #### 参数实例化、状态筛选与 Planner 评价
 
@@ -502,6 +534,6 @@ ALFWorld 的 HTTP 429、连接错误、超时和服务端错误会留下缺评�
 
 首次 `test/1` 采样的两条 PE-D 又出现了可见执行方向与实际工具分支不一致。`Thought:` 是普通响应正文，可与原生 `tool_calls` 同时返回；协议禁止的是 `Action:` 与规划调用混发。两条第二次请求均表示准备搜索 countertop，却仍调用 `request_plan`，理由没有提出新的规划问题。当前本地客户端没有设置强制工具选择，也没有从 Thought 合成工具请求，日志中的正文与调用字段分别取自模型 API 响应；这一核查不等于核验了网关改写前的上游原始响应。候选解释是混合接口带来的选择困难：环境动作用 `Action:` 文本，唯一原生工具却是规划求助；基础提示还无条件要求每轮一条 Action，后置规则则允许求助并禁止附带 Action，例外未在基础要求中写清。该歧义已确认存在，是否导致此次行为仍须对照，不能从可见 Thought 推断内部决策过程。该次核查只记录问题，没有修改当次实验提示或追加生成请求。[当时采样与原始轨迹](experiments/planner-centered-v2/README.md#最新提示词单任务轨迹验收test1)
 
-研究者随后要求先统一行动／求助输出，并将提示词按六种实际配置、再按 benchmark 组织。当前工作区使用 `eo/`、`pe_s/`、`pe_d_f/`、`pe_d_s/`、`pc_f/`、`pc_s/` 六个目录；Full/sub 的角色、规划文案、执行指令和求助说明可分别审核。框架按 `mode` 与 benchmark 加载唯一模块，不再将环境默认 Action 指令与求助例外叠加。PE-D 单轮选择一个环境动作或一次原生规划求助；Thought 可解释该分支，求助须提出具体未解决的规划需求，不能只宣布执行意图。工具原有 Full/sub 时机说明保留，不新增强制求助或行动间隔；连续无动作保护和其他解析、预算规则不变。离线请求组装与回归检查通过后，研究者授权同一 `test/1` 六配置各一次的真实复验；不能由结构简化或文字澄清推断旧行为的原因或成功率改善。[六配置提示入口](src/toolkit/README.md#统一提示词)
+研究者随后要求先统一行动／求助输出，并将提示词按六种实际配置、再按 benchmark 组织。当时使用 `eo/`、`pe_s/`、`pe_d_f/`、`pe_d_s/`、`pc_f/`、`pc_s/` 六个目录；Full/sub 的角色、规划文案、执行指令和求助说明可分别审核。框架按 `mode` 与 benchmark 加载唯一模块，不再将环境默认 Action 指令与求助例外叠加。PE-D 单轮选择一个环境动作或一次原生规划求助；Thought 可解释该分支，求助须提出具体未解决的规划需求，不能只宣布执行意图。工具原有 Full/sub 时机说明保留，不新增强制求助或行动间隔；连续无动作保护和其他解析、预算规则不变。离线请求组装与回归检查通过后，研究者授权同一 `test/1` 六配置各一次的真实复验；不能由结构简化或文字澄清推断旧行为的原因或成功率改善。[六配置提示入口](src/toolkit/README.md#统一提示词)
 
 六目录更新后的 `test/1` 02 已完成，58 份实际请求均对应所选配置的 benchmark 模块，Full/sub 初始与监测文案、PE-D 互斥规则及原生工具描述已逐条核对。EO、PE-S 和两种 PE-D 成功；PE-D 全程自主行动，仅各一次初始 Planner，本轮未触发在线求助。两种 PC 均在第 2 步后以 Markdown 围栏交付 JSON，触发 `invalid_planner_json` 而缺评；没有按零分统计，也未修改解析后重采。弃用目标仍未触发。这次结果只能用于审核组装与实际行为，不能说明统一规则消除了连续求助，或说明新文案改善架构性能。[设置、完整轨迹与逐请求核对](experiments/planner-centered-v2/README.md#六配置独立目录更新后的复验)

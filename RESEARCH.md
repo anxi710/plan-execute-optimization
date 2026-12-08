@@ -1,27 +1,29 @@
 # 研究工作台
 
-更新：2026-12-08 · 阶段：阶段委派的多环境实验设计，提案 v0.7 · [研究网站](http://localhost:5173/)
+更新：2026-12-09 · 阶段：v0.4 协议定稿与小规模推演收尾，提案 v0.7 · [研究网站](http://localhost:5173/)
 
 ## 当前判断
 
 从真实 Harness 的长程调度中抽出阶段委派。在多个交互 benchmark 上，固定单个 Executor 串行执行，只优化 Planner，检验阶段划分、信息交接和求助后的修订能否提高整题成功率、减少环境步数和规划调用。[当前提案](PROPOSAL.md)
 
-<details id="implementation-context">
-<summary>当前架构、实现与环境检查</summary>
+研究者已冻结当前可运行的 `stage-delegation-v0.4`，并结束本轮小规模推演。现有协议覆盖初始整题规划、固定 Executor 执行，以及求助后的计划保留或修订。求助后沿用同一会话。原六配置已停用，既有代码与实验记录保留在 Git 历史和实验目录。[定稿协议](experiments/alfworld-stage-delegation/README.md#v04-定稿协议) · [六配置历史实验](experiments/planner-centered-v2/README.md)
 
-已实现的六配置与运行结果保存在实验记录中。串行阶段委派原型已经实跑，协议定稿待审。[六配置](experiments/planner-centered-v2/README.md) · [串行阶段委派](experiments/alfworld-stage-delegation/README.md#实机运行)
+<details id="implementation-context">
+<summary>原型入口、历史实现与环境检查</summary>
+
+当前定稿对应 `f41f2b8` 上的工作区改动。工作区已移除六配置专用运行与导出代码。各轮的运行复现仍以相应实验记录的源码和配置为准。[运行入口](src/recipe/planner-centered/README.md#串行阶段委派入口) · [实机记录](experiments/alfworld-stage-delegation/README.md#实机运行)
 
 研究者决定新建 [planner-centered-v2](experiments/planner-centered-v2/README.md)，不从旧实验导入成绩。旧实验的原始请求、评分、报告和源码证据保留；当前代码删除旧控制器、旧字段回退、旧轨迹读取、历史评分回填和跨运行融合。重现旧实验须检出其对应源码，不由当前入口续跑。
 
-当前框架协议为 `two-phase-v3`，实验名称的 v2 与协议版本分别记录。非 EO 先直接生成初始规划；PE-D 由 Executor 原生调用 `request_plan` 按需求助；PC 固定执行一步、读取环境反馈、再由 Planner 监测。任务完成依据环境反馈。研究者接受 PE-D-S 在可直接完成任务时自主行动，工具说明保持原样，不加阶段门控。[运行实现](src/toolkit/README.md#四种运行框架)
+六配置实验使用 `two-phase-v3`，实验名称的 v2 与协议版本分别记录。非 EO 先直接生成初始规划；PE-D 由 Executor 原生调用 `request_plan` 按需求助；PC 固定执行一步、读取环境反馈、再由 Planner 监测。任务完成依据环境反馈。研究者接受 PE-D-S 在可直接完成任务时自主行动，工具说明保持原样，不加阶段门控。[运行实现](src/toolkit/README.md#四种运行框架)
 
-当前 Planner 的领域角色直接写入各配置的 benchmark 模块：ALFWorld 为 `household`、SciWorld 为 `scientific`、WebShop 为 `shopping`；Terminal-Bench 保留已有说明。框架按实际 `mode` 与 benchmark 加载唯一模块，不再通过中央模板插值。已完成 run02 使用当时的 benchmark 名称插值，其冻结源码与原始轨迹保留，不回改提示或成绩。[加载入口](src/toolkit/prompts/loader.py) · [目录与字段](src/toolkit/README.md#统一提示词)
+六配置的 Planner 领域角色直接写入各配置的 benchmark 模块：ALFWorld 为 `household`、SciWorld 为 `scientific`、WebShop 为 `shopping`。框架按实际 `mode` 与 benchmark 加载唯一模块，不再通过中央模板插值。已完成 run02 使用当时的 benchmark 名称插值，其冻结源码与原始轨迹保留，不回改提示或成绩。[加载入口](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/prompts/loader.py) · [目录与字段](src/toolkit/README.md#统一提示词)
 
-初始规划和持续监测的英文阶段标题已从当前 Planner 输入移除，保留各次请求所需的任务说明与格式要求。两阶段控制流不变，阶段标识仅写入轨迹日志；已完成实验仍以当时冻结提示为准。
+六配置的 Planner 输入移除了初始规划和持续监测的英文阶段标题，保留各次请求所需的任务说明与格式要求。两阶段控制流不变，阶段标识仅写入轨迹日志；已完成实验仍以当时冻结提示为准。
 
-PC 提示词按 full/sub 分别放在 `pc_f/` 与 `pc_s/`，每份 benchmark 模块各有 initial/monitor 文案，运行器每次选择一份，另附该模块的格式说明与 Schema。Monitor 已按维持、完成推进和弃用重规划整合：有证据表明当前目标无法推进时，Full 重规划剩余目标，Sub 给出新目标；被舍弃的旧目标定义原样记入轨迹，不能视为已完成。已保留研究者对 ALFWorld、PE 与 Executor 文案的手动删减，PC 四份初始／监测文案仅迁移；PC 文案继续待研究者审核。此前 `test/1` 未触发弃用分支。[Full 模板](src/toolkit/prompts/pc_f/alfworld.py) · [Sub 模板](src/toolkit/prompts/pc_s/alfworld.py)
+PC 提示词按 full/sub 分别放在 `pc_f/` 与 `pc_s/`，每份 benchmark 模块各有 initial/monitor 文案，运行器每次选择一份，另附该模块的格式说明与 Schema。Monitor 已按维持、完成推进和弃用重规划整合：有证据表明当前目标无法推进时，Full 重规划剩余目标，Sub 给出新目标；被舍弃的旧目标定义原样记入轨迹，不能视为已完成。已保留研究者对 ALFWorld、PE 与 Executor 文案的手动删减，PC 四份初始／监测文案仅迁移；PC 文案继续待研究者审核。此前 `test/1` 未触发弃用分支。[Full 模板](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/prompts/pc_f/alfworld.py) · [Sub 模板](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/prompts/pc_s/alfworld.py)
 
-当前工作区已取消终局后的 Planner 自动复核：环境明确终止或真实步数预算耗尽后直接记录结果，中间奖励不单独触发停止。不预设 Executor 输出完成声明，不提取独立声明字段，也不按自然语言关键词判停；任务成败由环境已定义的反馈或提交验收确定。run02 与开发验收原有的收尾调用及成本保留，改动只影响后续运行。[终止边界](src/toolkit/README.md#四种运行框架)
+六配置的后续版本取消了终局后的 Planner 自动复核。环境明确终止或真实步数预算耗尽后直接记录结果，中间奖励不单独触发停止。任务成败由环境反馈或提交验收确定。run02 与开发验收原有的收尾调用及成本保留。[六配置协议](experiments/planner-centered-v2/README.md#六配置的运行协议)
 
 完整交互历史嵌入单次 prompt 正文。Toolkit 提供可配置输入 token 窗口，超限时丢弃最早的完整交互，保留当前任务、有效规划、当前观察和必要工具配对；完整日志不裁剪，没有自动压缩。研究者要求先不设数值，`max_input_tokens` 默认为 `null`。默认计数为明确标记的保守 UTF-8 估计，服务端用量单独记录，不将历次重复输入相加作为窗口占用。[上下文实现](src/toolkit/models/context.py)
 
@@ -46,7 +48,7 @@ Recipe 已配置 Magpie 官方原生透传入口，模型名使用上游名称�
 <details id="judgment-context">
 <summary>当前判断的依据与历史方案</summary>
 
-研究者已明确下一阶段的架构意图：学习驱动整任务的高层策略，在现有 harness 外增加 Planner 封装，每次派发一个阶段性目标，让固定 Executor 在新的上下文里自主执行。Executor 完成后返回结果，途中可主动求助。Planner 在收到消息时决定如何回应或调整路线，阶段内无需监控。这里的 Planner-Centered 指高层目标与路线由 Planner 驱动，不以单步回调或剥夺 Executor 局部规划能力定义。已确认的是研究方向，具体交互协议、模型、训练与实验范围仍待设计和审核。[概念澄清与协议问题](DISCUSSION.md#planner-centered-的研究主线与协议边界)
+研究者明确了长期架构意图：学习驱动整任务的高层策略，在现有 harness 外增加 Planner 封装，每次派发一个阶段性目标，让固定 Executor 在新的上下文里自主执行。Executor 完成后返回结果，途中可主动求助。Planner 根据回执决定如何回应或调整路线，阶段内无需监控。当前 v0.4 固定为整题计划与同会话反馈。多阶段切换、正式实验和训练的设计仍待确定。[概念澄清与协议问题](DISCUSSION.md#planner-centered-的研究主线与协议边界)
 
 `planner-centered-v2` 的 Qwen Planner／DeepSeek Executor 完整 ALFWorld test 六架构测试（804 条）已于 2026-11-23 15:01:26（北京时间）结束：465 条有有效原生评分，339 条缺评，其中 333 条协议终止、6 条外部故障。配额修复后的恢复按原预算完成，首轮有效评分与协议缺评未重采。最终异常审查页已生成，使用[独立静态入口](http://127.0.0.1:4176/failure-review.html)；大量且不均衡的协议缺评限制架构性能比较。[完整结果与口径](experiments/planner-centered-v2/README.md#完整测试结果与最终异常审查)。该矩阵使用未经专项训练的模型。
 
@@ -73,9 +75,9 @@ PE-D 的 `Thought` 与原生工具调用可以同时出现；已观察的异常�
 
 学习建模还需先讨论：当前 Planner 每次重建输入，保留公开执行历史和选定规划状态，但不完整回送自身的决策历史。单轮请求不排除多轮策略优化，初始／动态规划也不自动要求多个 RL 目标；尚未确定记忆表示、完整轨迹的信用分配及训练接入方式，未实现 RL 训练适配。[代码依据、近邻与待验证风险](DISCUSSION.md#多轮策略上下文重建与初始动态规划)
 
-具体交互协议仍需设计：如何给 Executor 足够且明确的上下文、保留局部自主权、表达无法继续的原因，并把反馈接回 Planner 的持续决策。当前单步 PC 尚不满足这一架构意图。《Planner Matters!》原文及官方 Web 推理路径同样采用逐步 Actor，并非自主多步验证设想的实现依据。新协议与既有 PE-D 的重合程度须按实际职责判断；目前不为保留名称强行区分，也不据此合并配置。[原文、固定代码与比较](DISCUSSION.md#pc-的职责与执行式验证)
+当前 v0.4 已确定单会话交互边界。多阶段设计仍要回答交付什么证据、何时开启新会话，以及如何恢复受影响的阶段。先前单步 PC 与《Planner Matters!》的逐步 Actor 都通过每步回调控制执行。新协议与既有 PE-D 的重合程度须按实际职责判断。[原文、固定代码与比较](DISCUSSION.md#pc-的职责与执行式验证)
 
-规划表示、内部形成过程、评价方法和更新算法尚未选定。多轮形成、经验检索、元规划库、树搜索和条件转换图均不因方向切换成为必需组件。四种基础运行框架由 [`toolkit.frameworks`](src/toolkit/README.md#四种运行框架) 提供，与固定计划评估共用 [`toolkit.rollout` 的执行与采样组件](src/toolkit/README.md#执行与采样的组合)；本轮评测的后端装配与预算见 [Recipe](src/recipe/planner-centered/README.md)，后续机制对照与训练设计仍待确定。
+用于学习的规划表示、内部形成过程、评价方法和更新算法尚未选定。多轮形成、经验检索、元规划库、树搜索和条件转换图均不因方向切换成为必需组件。当前阶段委派与固定计划评估共用 [`toolkit.rollout` 的执行与采样组件](src/toolkit/README.md#执行与采样的组合)。既有六配置保存在 [Git 历史](src/toolkit/README.md#四种运行框架)。
 
 首轮 ALFWorld 诊断确认了一个独立采样漏掉可行路线的案例。该路线由固定 Executor 三次执行成功，与独立采样代表路线的步数相同。发生频率、跨任务和模型的适用范围仍待验证。[采样诊断](experiments/strategy-sampling/README.md)
 
@@ -85,12 +87,14 @@ PE-D 的 `Thought` 与原生工具调用可以同时出现；已观察的异常�
 
 ## 下一步
 
-研究者批准让 Planner 先给整题计划，再根据 Executor 回执修订剩余计划。ScienceWorld 新跑次已输出整题计划。第 4 步对错误对象执行 `focus`，原生失败，尚无实机修订证据。离线测试已走通反馈后的计划修订。待审核的是本轮初始计划如何处理题面给定的目标，以及前两次轨迹中的 JSON 失败与过晚交接。固定条件下的正式比较与训练另定。[复跑验收页](experiments/planner-centered-v2/runs/stage-delegation-adaptive-20261208/stage-delegation.html) · [整题规划与反馈修订验收](experiments/alfworld-stage-delegation/README.md#整题规划与反馈修订验收) · [阶段定义](DISCUSSION.md#按当前证据决定阶段跨度)
+本轮小规模推演结束。后续任务以已定稿的 v0.4 为实现基线，待研究者明确下一项研究问题与范围。正式比较、训练与资源预算另定。[定稿协议](experiments/alfworld-stage-delegation/README.md#v04-定稿协议)
 
-当前诊断入口已将 Planner 输出简化为 `<thinking>` 和 `<plan>`。运行器提取计划正文，Executor 继续按整题目标执行。新版待实跑验证。[当前提示词](src/toolkit/prompts/stage_delegation.py) · [方案讨论](DISCUSSION.md#完整规划与动态修订)
+实跑已观察到自然求助、修订后续跑以及 10 次生效的 `KEEP`。仍出现未行动便求助、输出格式缺评和 ScienceWorld 开销集中在长输入等现象。斜面题的 `KEEP` 缺开标签修复只用留档回复离线核验。这些开发题观察用于界定协议证据，策略表现与学习收益仍待验证。[最新四题实跑](experiments/alfworld-stage-delegation/README.md#求助边界与-keep-四题复验) · [判断与限制](DISCUSSION.md#v04-定稿与推演收尾)
 
 <details id="experiment-context">
-<summary>新实验设置与历史证据</summary>
+<summary>实验设置与历史证据</summary>
+
+阶段委派各轮的任务、实际提示词、预算、结果与源码见 [ALFWorld 与 ScienceWorld 实机记录](experiments/alfworld-stage-delegation/README.md#实机运行)。早期导电题第 12 步原生失败且未触发求助，单次结果仍可从[原始验收记录](experiments/sciworld-stage-delegation/README.md#v04-实机验收)回查。
 
 两轮单任务六配置验收均已完成：[首次](experiments/planner-centered-v2/README.md#本轮单任务实机验收)五组成功、PC-F 协议缺评，提示修订后的第二轮六组成功，原始轨迹待审核。两轮开发验收均未触发 PE-D 在线求助，该分支需结合完整测试进一步检查。该次完整矩阵按当时的任务、模型与预算运行。[固定设置与恢复边界](experiments/planner-centered-v2/README.md#完整测试集评测qwen-planner-与-deepseek-executor) · [剩余审核项](DISCUSSION.md#全面审核清单)
 
@@ -166,8 +170,9 @@ API 内置推理开关、显式思考文本和框架状态判断分开定义；�
 
 | 事项 | 状态与依据 |
 |---|---|
-| 串行阶段委派待审稿 v0.3 | 2026-12-07，先按指示提交既有改动至 `593ad0b`，再用两道 ALFWorld 开发题推演。v0.2 按反馈缩短。v0.3 脱离具体任务，另存环境状态记录。按研究者指示，以该版本完成 [ScienceWorld 导电性推演](experiments/sciworld-stage-delegation/README.md)。[v0.3 待审稿](experiments/alfworld-stage-delegation/README.md)待明确批准后定稿。正式执行和训练另定。 |
-| v0.3 原型与实机验证 | 2026-12-07，研究者授权实现串行委派框架并接入真实 Planner，以便审核协议提示词。[实机轨迹与输入](experiments/alfworld-stage-delegation/README.md#实机运行)已在本地生成。持久 Conda 环境为 `planner-eval`，从 [Toolkit 配置](src/toolkit/README.md#alfworld-与-scienceworld) 可重建。当前原型见 `f3647ae`，提示词仍待审核。 |
+| 串行阶段委派 v0.4 定稿 | 2026-12-09，研究者确认将当前可运行协议定稿，并结束小规模推演。定稿实现与协议记录固定在 `3dcdd5c`。正式比较与训练另定。[定稿与证据](experiments/alfworld-stage-delegation/README.md#v04-定稿协议) |
+| 串行阶段委派 v0.3 草案 | 2026-12-07，先按指示提交既有改动至 `593ad0b`，再用两道 ALFWorld 开发题推演。v0.2 按反馈缩短。v0.3 脱离具体任务，另存环境状态记录。按研究者指示，以该版本完成 [ScienceWorld 导电性推演](experiments/sciworld-stage-delegation/README.md)。[草案](experiments/alfworld-stage-delegation/README.md#待审协议)保留当时的多阶段设想。 |
+| v0.3 原型与实机验证 | 2026-12-07，研究者授权实现串行委派框架并接入真实 Planner，以便审核协议提示词。[实机轨迹与输入](experiments/alfworld-stage-delegation/README.md#实机运行)已在本地生成。持久 Conda 环境为 `planner-eval`，从 [Toolkit 配置](src/toolkit/README.md#alfworld-与-scienceworld) 可重建。当时原型见 `f3647ae`。 |
 | v0.7 方向调整 | 2026-12-05，研究者确认以阶段委派方向重写当前提案，本次调整免于再次审核。[PROPOSAL.md](PROPOSAL.md) 正文随后随 `6656b93` 提交。v0.6 待审流程结束，具体实验、训练和预算另定。 |
 | 11 月讨论顺序 | 2026-11-26，研究者要求先确定现有需要讨论与审核的问题，再开始新架构推演。先核对[统一清单](DISCUSSION.md#全面审核清单)，不在盘点中代选方案或启动运行。 |
 | Planner-Centered 的架构意图 | 2026-11-26，研究者在当前对话中明确：学习高层策略，在现有 harness 外封装 Planner，Executor 在明确上下文内自主执行，认为规划无法继续时请求重规划。此为方向澄清；不批准具体协议、模型、实验或预算，也不自动覆盖提案 v0.6。[讨论](DISCUSSION.md#planner-centered-的研究主线与协议边界) |
@@ -175,7 +180,7 @@ API 内置推理开关、显式思考文本和框架状态判断分开定义；�
 | v0.4 内容审核 | 2026-11-17，研究者在 Codex 对话中同意将 v0.4 列为通过审核。审核对应 2026-11-11 的正文修订，见 `0076b55:PROPOSAL.md`。 |
 | v0.5 内容审核 | 2026-11-18，研究者在 Codex 对话中批准 2026-11-18 修订的 [v0.5 正文](https://github.com/anxi710/plan-execute-optimization/blob/a353451f35c9258528a1cd5eef044cac0ce90b24/PROPOSAL.md)，范围包括四种框架的正文、总览图与四张详图。审核对应未提交的工作区版本。 |
 | 新实验与 v0.6 | 研究者明确要求启动独立的 planner-centered-v2，先测试未经专项训练的框架表现；已授权同步提案、实现与记录。v0.6 的原审核基线为 `6f531c6`，由 v0.7 接替时仍待审核。[归档正文](archive/PROPOSAL-v0.6.md) |
-| 当前兼容边界 | 研究者明确要求删除现有代码面向旧实验的兼容逻辑，保留历史数据；当前运行与导出仅支持 two-phase-v3。 |
+| 六配置兼容边界 | 研究者明确要求删除旧实验的兼容逻辑，保留历史数据。六配置当时的运行与导出以 `two-phase-v3` 为边界，复现时使用对应历史代码。 |
 | 环境与上下文 | 采用 ALFWorld 0.4.2 和主 requirements 固定依赖；输入 token 窗口可配置，默认 null，不新增压缩。 |
 | 旧研究方案 | 保存于 archive/pre-v04/RESEARCH.md，保留原题卡、证据和决定；不再作为当前计划。 |
 | 首轮采样诊断 | 研究者授权使用 DeepSeek 开展首轮采样诊断。 |

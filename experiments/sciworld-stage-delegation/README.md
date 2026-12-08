@@ -26,3 +26,21 @@ PYTHONPATH=src conda run --no-capture-output -n planner-eval python "$run_dir/re
 ```
 
 </details>
+
+## v0.4 实机验收
+
+2026-12-08，按研究者指令，用最新工作区代码实跑一次导电题 variation 300。使用开发集公开题面，沿用 Qwen3.8-27B、DeepSeek-V4.1-Flash、35 个环境步和 8 次 Planner 调用的上限。此次验收检查整题计划能否进入 Executor 会话、文本动作能否执行，以及自然求助若发生，是否能将修订计划送回同一会话。按原生终局或预算停止，观察计划更新、环境步、模型调用和实际 token。[运行清单](runs/v04-dev-300-20261208/run/manifest.json)
+
+运行在第 12 步结束，原生奖励 −1。Planner 输出的七步计划被接受。Executor 正确关注样品 O（事件 #14），接线后观察到红灯灭（#26），下一步把样品放入绿盒（#28）。没有求助，实跑因此只覆盖初始计划和文本动作。共调用 Planner 1 次、Executor 12 次，接口报告 139,091 token，其中输入 137,971、输出 1,120。墙钟约 44 秒。[离线验收页](runs/v04-dev-300-20261208/stage-delegation.html) · [原始轨迹](runs/v04-dev-300-20261208/run/trial.json)
+
+运行使用本地工作区修改，基线为 `f41f2b8`。未指定模型 seed。运行清单记录采样参数和依赖版本。下列产物仅在本地保存。[启动命令](runs/v04-dev-300-20261208/run.sh) · [本轮源码补丁](runs/v04-dev-300-20261208/source.patch)
+
+后续按新版消息格式复跑导电题，并增加斜面摩擦题。一并查阅两条 ScienceWorld 记录和 ALFWorld 对应轨迹。[四题交互验收](../alfworld-stage-delegation/README.md#v04-四题交互验收)
+
+调整重规划消息后，按原设置再跑一次导电题。该次耗尽 35 个环境步，奖励 0.19，未触发求助。[本次与双报纸的交互记录](../alfworld-stage-delegation/README.md#重规划-user-消息复验)
+
+Planner 改为直接输出编号步骤后，两道 ScienceWorld 题各复跑一次。导电题触发五次求助，耗尽 35 步，奖励 0.1。斜面摩擦题在第 15 步成功。[编号步骤四题复验](../alfworld-stage-delegation/README.md#无标签编号步骤四题复验)
+
+恢复双块输出后，两题各复跑一次。导电题耗尽 35 步，奖励 0.19。斜面摩擦题在第 15 步原生失败。两题共发出 8 次重规划，全部以 `stop` 结束。[恢复双块输出四题复验](../alfworld-stage-delegation/README.md#恢复双块输出四题复验)
+
+加入 `KEEP` 后，导电题跑满 35 步，奖励 0.29。斜面题最后一次 Planner 回复包含 `KEEP`，但缺少 `<plan>` 开标签，运行器以 `missing_plan` 停止。[求助边界与 KEEP 四题复验](../alfworld-stage-delegation/README.md#求助边界与-keep-四题复验)
