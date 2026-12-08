@@ -3,9 +3,11 @@ import { ConfigProvider, theme } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { BrowserRouter, HashRouter } from 'react-router-dom';
 import AlfworldResults from './pages/AlfworldResults';
+import StageReview from './pages/StageReview';
 import './styles.css';
 
 const Router = document.getElementById('alfworld-data') ? HashRouter : BrowserRouter;
+const stageData = document.getElementById('stage-delegation-data');
 
 createRoot(document.getElementById('root')!).render(
   <ConfigProvider locale={zhCN} theme={{
@@ -17,6 +19,7 @@ createRoot(document.getElementById('root')!).render(
       fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif',
     },
   }}>
-    <Router><div className="alfworld-standalone"><AlfworldResults /></div></Router>
+    {stageData ? <StageReview payload={JSON.parse(stageData.textContent ?? 'null')} /> :
+      <Router><div className="alfworld-standalone"><AlfworldResults /></div></Router>}
   </ConfigProvider>,
 );

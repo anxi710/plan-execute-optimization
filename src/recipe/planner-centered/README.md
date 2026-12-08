@@ -75,7 +75,21 @@ ALFWorld 矩阵的预检与任务调度共用 `pool.reuse_slots()`，归还后�
 
 每个 run 保存 manifest、当前 trials 与归档 attempts。评分来源是实际环境终局／独立原生验收；缺评保持 `null`，不能折算零分。`assessment` 是 Planner 的状态或阶段判断，不是隐藏推理总结，也不是成功真值。Observation 从 1 连续编号，日志 event_id 另记，引用按 observation_id 定位。
 
-单 run HTML 报告及 ALFWorld 查看页只消费当前协议：
+串行阶段委派验收页读取真实运行的 `trial.json` 和 `manifest.json`。从仓库根目录运行下列命令，生成复跑验收页。页面可以离线打开，导出过程没有模型调用。省略 `--output` 时，页面写到第一个 `--run-dir` 下的 `stage-delegation.html`。
+
+```bash
+run_dir=experiments/planner-centered-v2/runs/stage-delegation-adaptive-20261208
+PYTHONPATH=src conda run --no-capture-output -n planner-eval \
+  python src/recipe/planner-centered/export_stage_delegation.py \
+  --run-dir "$run_dir/alfworld-98" \
+  --run-dir "$run_dir/alfworld-4" \
+  --run-dir "$run_dir/sciworld-300" \
+  --run-dir "$run_dir/sciworld-300-retry-01" \
+  --run-dir "$run_dir/sciworld-300-full-plan" \
+  --output "$run_dir/stage-delegation.html"
+```
+
+以下单 run HTML 报告及 ALFWorld 查看页使用六配置协议：
 
 ```bash
 PYTHONPATH=src python src/recipe/planner-centered/report.py \

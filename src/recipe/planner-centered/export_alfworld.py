@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+from html import escape
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import quote
@@ -213,12 +214,15 @@ def export_alfworld(run_dir, output=None, *, standalone=False):
     return index
 
 
-def write_standalone(output, dataset):
+def write_standalone(output, dataset, *, data_id="alfworld-data", title=None):
     with TemporaryDirectory() as temporary:
         destination = Path(temporary)
         subprocess.run(["npm", "--prefix", str(ROOT / "web"), "run", "build:alfworld", "--",
                         "--outDir", temporary], check=True)
         page = (destination / "alfworld.html").read_text()
+        if title is not None:
+            page = re.sub(r"<title>[^<]*</title>", lambda _: f"<title>{escape(title)}</title>", page, count=1)
+            page = re.sub(r'<meta name="description" content="[^"]*"\s*/?>', "", page, count=1)
         patterns = (
             (r'<script type="module" crossorigin src="([^"]+)"></script>', "script", '<script type="module">'),
             (r'<link rel="stylesheet" crossorigin href="([^"]+)">', "style", "<style>"),
@@ -233,7 +237,7 @@ def write_standalone(output, dataset):
             page = page[:match.start()] + opening + source + f"</{tag}>" + page[match.end():]
         payload = json.dumps(dataset, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
         page = page.replace('<div id="root"></div>', f'<div id="root"></div>\n'
-                            f'<script type="application/json" id="alfworld-data">{payload}</script>', 1)
+                            f'<script type="application/json" id="{escape(data_id)}">{payload}</script>', 1)
     write_text_atomic(output, page)
 
 
