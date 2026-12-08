@@ -196,7 +196,7 @@ PC 首版在同一个持续环境中从当前状态续跑。一个阶段可能�
 
 本轮 v0.6 修订对齐新的框架控制流、`assessment`、上下文窗口和独立实验记录，当前文本与新图待研究者审核。v0.5 的既有审核仅对应当时版本，保留于 Git 历史及审核记录。
 
-原研究内容整合 2026-11-18 的《面向自主执行器的 Planner-Centered 闭环规划优化》v0.1（`Planner_Centered_Research_Proposal.pdf`）。其系统净效应、机制与任务条件问题用于界定 PC 分支的架构证据。研究主问题仍是战略探索、低成本评价和 Planner 更新。四种框架的对照口径沿用 2026-11-18 的 Planner-Centered 测试工作稿（`Planner_Centered_Test_Proposal.pdf`），其中 PE-D 取自 §6.2。架构、训练与泛化收益均待实验检验。
+原研究内容整合 2026-11-18 的《面向自主执行器的 Planner-Centered 闭环规划优化》v0.1（`Planner_Centered_Research_Proposal.pdf`）。其系统净效应、机制与任务条件问题用于界定 PC 分支的架构证据。研究主问题仍是战略探索、低成本评价和 Planner 更新。四种框架的对照口径沿用 2026-11-18 的 Planner-Centered 测试工作稿（仓库删节版 `Planner_Centered_Test_Proposal.pdf`），其中 PE-D 取自 §6.2。架构、训练与泛化收益均待实验检验。
 
 <a id="references"></a>
 ## 参考资料

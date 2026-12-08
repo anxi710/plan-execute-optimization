@@ -1,16 +1,18 @@
 # Planner-Centered v2：未经专项训练的框架性能测试
 
+六配置实验已结束。旧运行器、导出器和配置在清理前的 `f41f2b8` 中可查。复现任一跑次时，使用下文记录的实际运行源码与配置。已有 HTML、配套数据和原始轨迹仍在原运行目录。[新架构研究工作台](../../RESEARCH.md#当前判断)
+
 本实验独立测试 EO、PE-S、PE-D-F/S 和 PC-F/S 在未进行本项目专项训练时的任务表现与运行成本。模型不更新参数。本轮直接报告原生评分、成功、缺评和成本，不评估训练收益，也不要求先回答战略探索或学习机制的问题。
 
 当前状态：完整外层 JSON 围栏的解析修订见提交 `937ff44`。[test/1 03 六配置验证](#完整-json-围栏容忍后的复验)已全部成功，[新完整轨迹页](http://127.0.0.1:4179/alfworld.html#/?tab=read&left=m1-t1-pc-s)可审核 PC-S 事件 18 的围栏原文及后续执行。此前[02 复验](#六配置独立目录更新后的复验)为四组成功、两种 PC 围栏 JSON 缺评，01 为三组成功、三组协议缺评，原始产物保留。Qwen Planner／DeepSeek Executor 的完整 test 六架构评测 run02 已于 2026-11-23 15:01:26（北京时间）结束：804 条中 465 条有有效原生评分、339 条缺评，[最终结果及异常审查页](#完整测试结果与最终异常审查)保留原样。协议缺评显著限制架构比较，尚未训练。旧实验保留在[原实验目录](../planner-centered/README.md)，不导入本实验样本或评分。
 
 ## 实验标识与范围
 
-| 项目 | 当前约定 |
+| 项目 | 实验约定 |
 | --- | --- |
 | 实验名称／产物根目录 | `planner-centered-v2`／本目录。 |
 | 框架协议 | `two-phase-v3`，与实验名称的 v2 分开记录。 |
-| 运行实现 | 复用 [Toolkit 框架](../../src/toolkit/frameworks/runtime.py)与[Planner-Centered Recipe](../../src/recipe/planner-centered/README.md)，不复制一套运行器。 |
+| 运行实现 | 复用 [Toolkit 框架](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/toolkit/frameworks/runtime.py)与[当时的 Planner-Centered Recipe](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/recipe/planner-centered/README.md)。 |
 | 模型状态 | 未经本项目专项训练，Planner 与 Executor 均不更新参数。 |
 | 当前优先环境 | ALFWorld 0.4.2。其他环境若纳入，另行固定任务范围和后端设置。 |
 | 旧实验 | 保留原数据与日志；当前运行与导出只处理新协议，不添加旧字段回退或旧数据读取兼容。 |
@@ -216,7 +218,7 @@ PC-F 在首次监测重发与初始值相同的 `full_plan`，并推进已有阶
 | 执行预算 | 每条最多 20 个真实环境步；首次完整尝试总上限 16,080 步，本地拒绝与求助按既定规则单列。 |
 | 调度与恢复 | 并发 4，两角色共享 100 请求／分钟；请求超时 60 秒、请求级自动重试 0。全部首轮结束后，只对未完成或可重试外部故障恢复一次，每条总计最多两次尝试；保留所有尝试成本，不重跑已有评分或协议缺评。 |
 | 评分与缺评 | 保存原生奖励与成功标志；协议／基础设施缺评保持 null，不当零分。报告各架构有效评分数、成功率、覆盖率与成本，并保留完整轨迹。 |
-| 配置与产物 | [独立 Recipe 配置](../../src/recipe/planner-centered/config-alfworld-qwen38-27b.yaml)；新目录 `runs/alfworld-test-qwen38-27b-deepseek-02/`，与两轮 dev/2 验收隔离。 |
+| 配置与产物 | [独立 Recipe 配置](https://github.com/anxi710/plan-execute-optimization/blob/593ad0b/src/recipe/planner-centered/config-alfworld-qwen38-27b.yaml)；新目录 `runs/alfworld-test-qwen38-27b-deepseek-02/`，与两轮 dev/2 验收隔离。 |
 
 静态准备数据位于 `runs/data/alfworld-test/`。测试集任务表与旧的已核对映射存在 ID 排序差异，不能混用；新副本同时复制已匹配的 canonical 任务表与完整映射，保持 134 个游戏各出现一次，再用当前环境逐游戏重载核验。静态来源为 `experiments/planner-centered/runs/data/alfworld/data/alfworld_test_tasks.jsonl` 与同级准备目录的 `alfworld_test_gamefiles.jsonl`；新副本已在 ALFWorld 0.4.2 下完成全部 134 游戏的无模型重载检查。只复用任务元数据，不导入任何旧成绩。运行使用隔离的源码工作副本，保存 Git 基线与工作区补丁，后续 main 的修改不改变正在执行的测试。
 
@@ -358,6 +360,6 @@ Planner 判断当前目标仍有必要，并未回答请求中的搜索方法；
 | 环境检查 | 主 requirements 固定版本已安装；pip check、相关 Hugging Face 包导入与 ALFWorld 实际重载／动作通过。 |
 | 查看页与研究网站 | 12 项单元检查、6 项浏览器检查与静态构建通过；ALFWorld 页面使用合成 v3 数据，不读取旧轨迹。4 张提案 Mermaid 图已在浏览器渲染。 |
 | 资源修复检查 | Toolkit 82 项通过、3 项跳过；真实无模型检查中 48 次重载保持 4 个 native 库副本。与上方早期开发检查分开记录。 |
-| 未运行范围 | 没有训练；模型运行限定为上述 ALFWorld 开发验收和已授权完整测试。未安装 Harbor，Terminal 原生集成未运行。WebShop／ScienceWorld 未进行本轮真实后端复验。 |
+| 未运行范围 | 没有训练；模型运行限定为上述 ALFWorld 开发验收和已授权完整测试。WebShop／ScienceWorld 未进行本轮真实后端复验。 |
 
 后续审查完整异常轨迹与协议边界，再确定独立版本中的修改和测试。研究者的后续训练问题保持为未来研究，不作为这一轮配置测试的前置答案。

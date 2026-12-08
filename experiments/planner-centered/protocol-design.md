@@ -1,8 +1,8 @@
 # 动态规划协议实施方案（历史快照）
 
-本文件保留 `two-phase-v2` 及更早方案的形成过程，不再作为当前实施协议。当前实验与 v3 协议见 [Planner-Centered v2](../planner-centered-v2/README.md)，运行入口只支持新协议；下文旧字段、预算与兼容路径按快照当时状态解释。
+本文件保留 `two-phase-v2` 及更早方案的形成过程。后续的 `two-phase-v3` 实现及运行结果见 [Planner-Centered v2](../planner-centered-v2/README.md)。下文的字段、预算和兼容路径按快照当时状态解释。
 
-该快照实现采用 `two-phase-v2`，在两阶段控制流上恢复完整交互历史和独立观察编号。环境动作接口、原生求助工具说明和环境已填好名称、按状态筛选的候选列表保持不变；本轮不评估动作接口辅助的收益。[研究讨论](../../DISCUSSION.md#实机轨迹审阅上下文与输出格式) · [实现](../../src/toolkit/frameworks/runtime.py)
+该快照实现采用 `two-phase-v2`，在两阶段控制流上恢复完整交互历史和独立观察编号。环境动作接口、原生求助工具说明和环境已填好名称、按状态筛选的候选列表保持不变；本轮不评估动作接口辅助的收益。[研究讨论](../../DISCUSSION.md#实机轨迹审阅上下文与输出格式) · [实现](https://github.com/anxi710/plan-execute-optimization/blob/6afb80e/src/toolkit/frameworks/runtime.py)
 
 按研究者最新决定，独立 Hard constraints 参数、状态字段、清单字段和提示块已删除。任务原文要求保留，历史原始输入不改写；下方折叠的旧方案仍保留当时的字段和措辞。
 
@@ -50,7 +50,7 @@ PC 沿用公开证据、已验证阶段、`previous_stage_status`、`hypotheses`
 | 环境与预算 | 单步真实派发计量；末步终局优先；Planner 不能主观结束；非派发的环境提交仍保存终局观察；收尾失败保留裁决。 |
 | 装配与兼容 | Recipe 的真实装配路径传入协议，新记录使用新身份；旧工具协议在环境准备、API 或写入之前拒绝续跑；新旧记录分别保持原始消息导出。 |
 
-实现与测试入口为 [框架测试](../../src/toolkit/tests/test_framework_runtime.py)、[Recipe 存储与调用](../../src/recipe/planner-centered/tests/test_benchmark_storage.py)和[原始轨迹导出](../../src/recipe/planner-centered/tests/test_export_alfworld.py)。v2 本轮只做离线与无模型后端检查。此前 v1 按研究者授权使用同一 `dev/2`、一个模型、六配置和每组 20 个真实环境步完成实机验收；实际设置、原始轨迹、网络拒绝及恢复记录见[实机记录](README.md#two-phase-v1-实机验收)。旧单任务证据不验证 v2 的历史与编号改动，也不能证明成功率或学习收益。
+实现与测试入口为 [框架测试](https://github.com/anxi710/plan-execute-optimization/blob/6afb80e/src/toolkit/tests/test_framework_runtime.py)、[Recipe 存储与调用](https://github.com/anxi710/plan-execute-optimization/blob/6afb80e/src/recipe/planner-centered/tests/test_benchmark_storage.py)和[原始轨迹导出](https://github.com/anxi710/plan-execute-optimization/blob/6afb80e/src/recipe/planner-centered/tests/test_export_alfworld.py)。v2 本轮只做离线与无模型后端检查。此前 v1 按研究者授权使用同一 `dev/2`、一个模型、六配置和每组 20 个真实环境步完成实机验收；实际设置、原始轨迹、网络拒绝及恢复记录见[实机记录](README.md#two-phase-v1-实机验收)。旧单任务证据不验证 v2 的历史与编号改动，也不能证明成功率或学习收益。
 
 <details>
 <summary>历史 native-tools-v1 实施方案与当时核查</summary>
@@ -164,7 +164,7 @@ EO 和 PE 由 Executor 推进整项任务，PC 由 Planner 推进整项任务。
 
 另向上游 WebShop 记忆放入四条带不同标记的旧观察。K=2 时，发送文字只含第三、第四条和当前观察，第一、第二条没有进入消息。这项方法级检查核对了一条消息**里面**究竟有什么。HTTP 捕获验证了消息形状，未测量线上缓存或模型能否正确选用新工具。
 
-在上游 WebShop 环境管理器中，当步文字可包括当前任务、当前页、当前动作菜单及最近 K 次交互；配置默认 K=2。超过 13,000 个字符时，当步改用无历史模板。这个阈值作用于带历史的完整提示字符串。上游窗口实现与 fork 的 HTTP Executor 分别核对，不能由两处代码拼出一个已经实测的 fork WebShop 端到端结果。[本仓库会话](../../src/toolkit/rollout/session.py) · [本仓库请求与响应](../../src/recipe/planner-centered/run.py) · [上游 rollout](https://github.com/langfengQ/verl-agent/blob/796ed310287fa605c9292a0fce07a86d79fde05e/agent_system/multi_turn_rollout/rollout_loop.py#L90-L101) · [上游 WebShop 窗口](https://github.com/langfengQ/verl-agent/blob/796ed310287fa605c9292a0fce07a86d79fde05e/agent_system/environments/env_manager.py#L464-L505) · [本地 fork 的 Executor](../../../graduation_proj/codebase/verl-agent-system/agent_system/executor/executor.py) · [其 HTTP 调用](../../../graduation_proj/codebase/verl-agent-system/agent_system/executor/openai_agent.py)
+在上游 WebShop 环境管理器中，当步文字可包括当前任务、当前页、当前动作菜单及最近 K 次交互；配置默认 K=2。超过 13,000 个字符时，当步改用无历史模板。这个阈值作用于带历史的完整提示字符串。上游窗口实现与 fork 的 HTTP Executor 分别核对，不能由两处代码拼出一个已经实测的 fork WebShop 端到端结果。[本仓库会话](../../src/toolkit/rollout/session.py) · [本仓库请求与响应](https://github.com/anxi710/plan-execute-optimization/blob/6afb80e/src/recipe/planner-centered/run.py) · [上游 rollout](https://github.com/langfengQ/verl-agent/blob/796ed310287fa605c9292a0fce07a86d79fde05e/agent_system/multi_turn_rollout/rollout_loop.py#L90-L101) · [上游 WebShop 窗口](https://github.com/langfengQ/verl-agent/blob/796ed310287fa605c9292a0fce07a86d79fde05e/agent_system/environments/env_manager.py#L464-L505) · [本地 fork 的 Executor](../../../graduation_proj/codebase/verl-agent-system/agent_system/executor/executor.py) · [其 HTTP 调用](../../../graduation_proj/codebase/verl-agent-system/agent_system/executor/openai_agent.py)
 
 **按生效的 sub-plan 刷新 Executor 上下文。** 控制器在新阶段首次执行前更新当前交付并清空旧阶段的交互窗口。每次请求由原任务、硬约束、当前交付、当前观察与动作菜单、本阶段最近 K 次动作及结果、跨阶段仍有用的公开事实组成。实施默认 K=2，各组使用同一规则。跨阶段事实以短摘录和公开出处保留。缓存命中、总输入、延迟及成功率分开测量，服务端未报告时记未知。
 
@@ -187,10 +187,10 @@ EO 和 PE 由 Executor 推进整项任务，PC 由 Planner 推进整项任务。
 
 | 实施次序与现有入口 | 离线验收条件 |
 | --- | --- |
-| 1. 模型调用。从 [recipe 的 model_call](../../src/recipe/planner-centered/run.py) 到[共享客户端](../../src/toolkit/models/openai.py)保留原生工具定义、返回参数与配对 ID，请求长度检查覆盖实际提示及工具定义。 | 用内存响应分别返回普通文本和仅含工具调用的消息；调用一次、正确配对一次，被调用角色收到文字任务。PE 取计划的环境步计为零，PE-S 下一次请求已撤下工具。 |
-| 2. 控制与输入。在[框架控制器](../../src/toolkit/frameworks/control.py)实现六种配置和生效阶段转移，在当时的 `prompts/frameworks.py` 实现两个 PC 共同阶段（[当前提示词入口](../../src/toolkit/README.md#统一提示词)已重组），在[共享会话](../../src/toolkit/rollout/session.py)按阶段构建 Executor 输入。 | 对同一条价格观察运行四个动态配置。两种 PC 各初始化一次，实际动作每得到一次反馈就监控一次；同轮记录判断依据和交付。PC-S 能回查全部已验证阶段；PC-F 能通过编号推进，也能只改未来计划。 |
-| 3. 预算与清单。[环境适配器](../../src/toolkit/envs/base.py)在实际派发处计步，[recipe 调度](../../src/recipe/planner-centered/benchmark.py)与调用包装同步移除原先的按周期返回和角色上限。保留已获授权的运行资源边界。 | 本地无效动作计零环境步，后端拒绝已派发动作计一步。最后一步成功优先保留环境结果，最后一次只读收尾失败不改评分，连续无动作往返可终止。模型输入中没有剩余额度。 |
-| 4. 轨迹与结果。[配对报告](../../src/recipe/planner-centered/report.py)和[轨迹导出](../../src/recipe/planner-centered/export_alfworld.py)从清单读取协议版本与配置集合，阅读器展示对应的实际交付。 | 旧四配置的样本仍按当时协议读取，新六配置各自可选、可配对。能从同一轨迹区分环境步、监控、换阶段、修订与收尾。历史 `pe-d` 或 `pc` 记录不并入新版变体的结果。 |
+| 1. 模型调用。从 [recipe 的 model_call](https://github.com/anxi710/plan-execute-optimization/blob/6afb80e/src/recipe/planner-centered/run.py) 到[共享客户端](../../src/toolkit/models/openai.py)保留原生工具定义、返回参数与配对 ID，请求长度检查覆盖实际提示及工具定义。 | 用内存响应分别返回普通文本和仅含工具调用的消息；调用一次、正确配对一次，被调用角色收到文字任务。PE 取计划的环境步计为零，PE-S 下一次请求已撤下工具。 |
+| 2. 控制与输入。在[框架控制器](https://github.com/anxi710/plan-execute-optimization/blob/6afb80e/src/toolkit/frameworks/control.py)实现六种配置和生效阶段转移，在当时的 `prompts/frameworks.py` 实现两个 PC 共同阶段（[当前提示词入口](../../src/toolkit/README.md#统一提示词)已重组），在[共享会话](../../src/toolkit/rollout/session.py)按阶段构建 Executor 输入。 | 对同一条价格观察运行四个动态配置。两种 PC 各初始化一次，实际动作每得到一次反馈就监控一次；同轮记录判断依据和交付。PC-S 能回查全部已验证阶段；PC-F 能通过编号推进，也能只改未来计划。 |
+| 3. 预算与清单。[环境适配器](../../src/toolkit/envs/base.py)在实际派发处计步，[recipe 调度](https://github.com/anxi710/plan-execute-optimization/blob/6afb80e/src/recipe/planner-centered/benchmark.py)与调用包装同步移除原先的按周期返回和角色上限。保留已获授权的运行资源边界。 | 本地无效动作计零环境步，后端拒绝已派发动作计一步。最后一步成功优先保留环境结果，最后一次只读收尾失败不改评分，连续无动作往返可终止。模型输入中没有剩余额度。 |
+| 4. 轨迹与结果。[配对报告](https://github.com/anxi710/plan-execute-optimization/blob/6afb80e/src/recipe/planner-centered/report.py)和[轨迹导出](https://github.com/anxi710/plan-execute-optimization/blob/6afb80e/src/recipe/planner-centered/export_alfworld.py)从清单读取协议版本与配置集合，阅读器展示对应的实际交付。 | 旧四配置的样本仍按当时协议读取，新六配置各自可选、可配对。能从同一轨迹区分环境步、监控、换阶段、修订与收尾。历史 `pe-d` 或 `pc` 记录不并入新版变体的结果。 |
 
 换窗回归用同一份三步夹具验收：第一步在阶段 A 观察到价格并记录出处；第二步仅修订未来阶段，此时仍可读到 A 的第一步交互；第三步转到阶段 B，传给 Executor 的请求已去掉 A 的对话和旧菜单，同时保留价格摘录及出处、当前页面和既有环境步数。P10 的扩展解析规则按约定延后。
 

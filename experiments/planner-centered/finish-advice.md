@@ -31,11 +31,10 @@
 | [ALFWorld，最终合并清单](runs/alfworld-test-01-recovery-03/manifest.json) | 536 | 3 | 118 | 118 条为 1 |
 | [WebShop，停止时的清单](runs/webshop-test-01/manifest.json) | 215 | 0 | 37 | 19 条为 1，17 条介于 0 和 1 之间，1 条为 0 |
 | ScienceWorld，[单模型清单](runs/sciworld-test-01/manifest.json)与[四模型快照](runs/sciworld-test-01-four-models/manifest.json) | 168 | 0 | 31 | 29 条为 1，2 条为 −1 |
-| Terminal-Bench，正式批次 01–06 | 46 | 0 | 0 | 结束后由独立 Harbor verifier 判分。可核对一例[控制器轨迹](runs/terminalbench-reviewed-02/trials/m1-tks-solver-cpp-pc.json)与[原生结果](runs/terminalbench-reviewed-02/harbor/ks-solver-cpp-6984cf6a8936/result.json)。 |
 
-四套正式记录中有 233 条出现 `execution_feedback.return_reason=task_finish`，其中 186 条获得协议接受的收尾建议。其余 47 条里，29 条当时已用完 Planner 额度，3 条收尾请求遇到限流，8 条返回了协议不支持的决定，7 条写了 `finish` 却引用了不存在的证据编号。后两类在日志中有 `decision_error`。另逐条检查了这 965 份轨迹中 Planner 原始回复的显式 `"decision":"finish"` 字段。终局前仅命中上述三次；七条写出该字段而未获接受的回复都在终局后。
+三个环境的正式记录中有 233 条出现 `execution_feedback.return_reason=task_finish`，其中 186 条获得协议接受的收尾建议。其余 47 条里，29 条当时已用完 Planner 额度，3 条收尾请求遇到限流，8 条返回了协议不支持的决定，7 条写了 `finish` 却引用了不存在的证据编号。后两类在日志中有 `decision_error`。另逐条检查了这 919 份轨迹中 Planner 原始回复的显式 `"decision":"finish"` 字段。终局前仅命中上述三次；七条写出该字段而未获接受的回复都在终局后。
 
-ALFWorld 每个模型、任务、架构只取最终合并清单的当前记录。ScienceWorld 两份快照按 `workspace_id` 去重，重合的 43 条事件和结果一致。另查各正式目录 `attempts/` 的 PC 归档，按工作区去重后 560 条，未见已接受的结束建议。开发验收另计，[live-02](runs/live-02/pc.json) 有一次终局后 `finish`，开发集 [benchmark-01](runs/benchmark-01/manifest.json) 有两次，均为原生满分；[live-01](runs/live-01/pc.json) 的委派因格式错误被拒绝。原始运行文件取自本地 `runs/`。
+ALFWorld 每个模型、任务、架构只取最终合并清单的当前记录。ScienceWorld 两份快照按 `workspace_id` 去重，重合的 43 条事件和结果一致。另查各正式目录 `attempts/` 的 PC 归档，按工作区去重后 557 条，未见已接受的结束建议。开发验收另计，[live-02](runs/live-02/pc.json) 有一次终局后 `finish`，开发集 [benchmark-01](runs/benchmark-01/manifest.json) 有两次，均为原生满分；[live-01](runs/live-01/pc.json) 的委派因格式错误被拒绝。原始运行文件取自本地 `runs/`。
 
 ## 逐条审核索引
 
