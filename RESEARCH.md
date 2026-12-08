@@ -1,6 +1,6 @@
 # 研究工作台
 
-更新：2026-12-05 · 阶段：阶段委派的多环境实验设计，提案 v0.7 · [研究网站](http://localhost:5173/)
+更新：2026-12-08 · 阶段：阶段委派的多环境实验设计，提案 v0.7 · [研究网站](http://localhost:5173/)
 
 ## 当前判断
 
@@ -9,7 +9,7 @@
 <details id="implementation-context">
 <summary>当前架构、实现与环境检查</summary>
 
-已实现的六配置与运行结果保存在实验记录中。当前提案提出的串行阶段委派协议仍处于设计阶段。[已实现协议](experiments/planner-centered-v2/README.md)
+已实现的六配置与运行结果保存在实验记录中。串行阶段委派原型已经实跑，协议定稿待审。[六配置](experiments/planner-centered-v2/README.md) · [串行阶段委派](experiments/alfworld-stage-delegation/README.md#实机运行)
 
 研究者决定新建 [planner-centered-v2](experiments/planner-centered-v2/README.md)，不从旧实验导入成绩。旧实验的原始请求、评分、报告和源码证据保留；当前代码删除旧控制器、旧字段回退、旧轨迹读取、历史评分回填和跨运行融合。重现旧实验须检出其对应源码，不由当前入口续跑。
 
@@ -85,7 +85,9 @@ PE-D 的 `Thought` 与原生工具调用可以同时出现；已观察的异常�
 
 ## 下一步
 
-用不同交互 benchmark 的任务示例推演同一协议下的正常交接和中途求助，确定各方可见的信息、各环境的成功与动作口径，以及与固定阶段委派的对照。[提案中的阶段委派与反馈协议](PROPOSAL.md#阶段委派与反馈协议)
+研究者批准让 Planner 先给整题计划，再根据 Executor 回执修订剩余计划。ScienceWorld 新跑次已输出整题计划。第 4 步对错误对象执行 `focus`，原生失败，尚无实机修订证据。离线测试已走通反馈后的计划修订。待审核的是本轮初始计划如何处理题面给定的目标，以及前两次轨迹中的 JSON 失败与过晚交接。固定条件下的正式比较与训练另定。[复跑验收页](experiments/planner-centered-v2/runs/stage-delegation-adaptive-20261208/stage-delegation.html) · [整题规划与反馈修订验收](experiments/alfworld-stage-delegation/README.md#整题规划与反馈修订验收) · [阶段定义](DISCUSSION.md#按当前证据决定阶段跨度)
+
+当前诊断入口已将 Planner 输出简化为 `<thinking>` 和 `<plan>`。运行器提取计划正文，Executor 继续按整题目标执行。新版待实跑验证。[当前提示词](src/toolkit/prompts/stage_delegation.py) · [方案讨论](DISCUSSION.md#完整规划与动态修订)
 
 <details id="experiment-context">
 <summary>新实验设置与历史证据</summary>
@@ -164,7 +166,9 @@ API 内置推理开关、显式思考文本和框架状态判断分开定义；�
 
 | 事项 | 状态与依据 |
 |---|---|
-| v0.7 方向调整 | 2026-12-05，研究者在本次对话中确认以阶段委派方向重写当前提案，本次调整免于再次审核。该决定已落实到 [PROPOSAL.md](PROPOSAL.md) 的工作区版本。v0.6 待审流程结束，具体实验、训练和预算另定。 |
+| 串行阶段委派待审稿 v0.3 | 2026-12-07，先按指示提交既有改动至 `593ad0b`，再用两道 ALFWorld 开发题推演。v0.2 按反馈缩短。v0.3 脱离具体任务，另存环境状态记录。按研究者指示，以该版本完成 [ScienceWorld 导电性推演](experiments/sciworld-stage-delegation/README.md)。[v0.3 待审稿](experiments/alfworld-stage-delegation/README.md)待明确批准后定稿。正式执行和训练另定。 |
+| v0.3 原型与实机验证 | 2026-12-07，研究者授权实现串行委派框架并接入真实 Planner，以便审核协议提示词。[实机轨迹与输入](experiments/alfworld-stage-delegation/README.md#实机运行)已在本地生成。持久 Conda 环境为 `planner-eval`，从 [Toolkit 配置](src/toolkit/README.md#alfworld-与-scienceworld) 可重建。当前原型见 `f3647ae`，提示词仍待审核。 |
+| v0.7 方向调整 | 2026-12-05，研究者确认以阶段委派方向重写当前提案，本次调整免于再次审核。[PROPOSAL.md](PROPOSAL.md) 正文随后随 `6656b93` 提交。v0.6 待审流程结束，具体实验、训练和预算另定。 |
 | 11 月讨论顺序 | 2026-11-26，研究者要求先确定现有需要讨论与审核的问题，再开始新架构推演。先核对[统一清单](DISCUSSION.md#全面审核清单)，不在盘点中代选方案或启动运行。 |
 | Planner-Centered 的架构意图 | 2026-11-26，研究者在当前对话中明确：学习高层策略，在现有 harness 外封装 Planner，Executor 在明确上下文内自主执行，认为规划无法继续时请求重规划。此为方向澄清；不批准具体协议、模型、实验或预算，也不自动覆盖提案 v0.6。[讨论](DISCUSSION.md#planner-centered-的研究主线与协议边界) |
 | 项目关注方向 | 2026-11-12 研究者明确要求转向 PROPOSAL.md 中的新提案。 |
@@ -181,6 +185,6 @@ API 内置推理开关、显式思考文本和框架状态判断分开定义；�
 
 此前的分组、编号、归并与审核决定保存在[历史决定](archive/pre-v04/RESEARCH.md#decisions)。固定研究约束与操作规则仍见 [README](README.md) 和 [AGENTS](AGENTS.md)，不复制为另一套状态。
 
-工作流来源（相对本仓库根目录）：`../auto-research/skills/research-workflow/SKILL.md`。本轮核对，元数据版本仍为 `0.1.11-synthesis.3`；旧采用记录见[存档](archive/pre-v04/RESEARCH.md#decisions)。人工审核与范围判断使用同包 `references/human-review.md`。来源为本地文件，持续使用工作流不豁免提案审核。
+工作流来源（相对本仓库根目录）：`../auto-research/skills/research-workflow/SKILL.md`。本轮核对，元数据版本由 `0.1.11-synthesis.3` 更新为 `0.1.12-pre-review.1`。旧采用记录见[存档](archive/pre-v04/RESEARCH.md#decisions)。人工审核与范围判断使用同包 `references/human-review.md`。来源为本地文件，持续使用工作流不豁免提案审核。
 
 </details>

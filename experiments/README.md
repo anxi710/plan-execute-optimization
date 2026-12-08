@@ -10,6 +10,8 @@
 
 ## 判断与索引
 
+- [串行阶段委派待审协议与 ALFWorld 推演](alfworld-stage-delegation/README.md)记录通用协议、环境状态记录和待审对照，以及两道开发题的原生回放和消息探针。
+- [ScienceWorld 导电性推演](sciworld-stage-delegation/README.md)用同一版协议检查正常交接与中途求助时的状态更新和读取，附原生回放。
 - [同任务的高层战略采样](strategy-sampling/README.md)比较独立采样和提示探索其他路线，并用固定 Executor 检查路线是否在 ALFWorld 中实际发生。
 - [Planner-Centered v2](planner-centered-v2/README.md)记录独立的未训练框架测试协议、两轮单任务验收和已完成的 Qwen Planner／DeepSeek Executor 完整 test 矩阵：804 条中 465 条有分、339 条缺评。最终异常审查页与全部尝试成本已保留；协议缺评限制架构比较。
 - [旧四框架对照评测](planner-centered/README.md)保留 ALFWorld 完整测试集结果、四套环境的已有评分，以及接口验收与交互轨迹。
