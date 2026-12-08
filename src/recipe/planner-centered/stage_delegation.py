@@ -3,16 +3,23 @@
 import argparse
 import asyncio
 import os
+import platform
 import shlex
 import subprocess
 import sys
 from contextlib import contextmanager
+from datetime import datetime, timezone
+from importlib.metadata import version
 from pathlib import Path
+from time import perf_counter
 from urllib.parse import urlsplit
 
 from openai import APIError, AsyncOpenAI
 
-from run import REPO_ROOT, ROLE_OPTIONS, load_context_window, model_call, runtime_versions, source_version, task_goal, utc_now
+SOURCE_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = SOURCE_ROOT.parent
+sys.path.insert(0, str(SOURCE_ROOT))
+
 from toolkit.envs.alfworld_env import AlfWorldEnv, alfworld_settings
 from toolkit.envs.sciworld_env import SciWorldEnv, open_sciworld_backend, sciworld_settings
 from toolkit.frameworks.stage_delegation import STAGE_PROTOCOL, run_stage_delegation
@@ -20,7 +27,59 @@ from toolkit.models.openai import AsyncChatClient
 from toolkit.tasks.alfworld import AlfWorldRolloutPool
 from toolkit.tasks.rows import task_rows_by_id
 from toolkit.tasks.sciworld import SciWorldTask
-from toolkit.utils.files import read_jsonl, write_json
+from toolkit.utils.config import resolve_config
+from toolkit.utils.files import read_jsonl, read_yaml_mapping, write_json
+
+
+CONFIG_PATH = Path(__file__).with_name("config.yaml")
+ROLE_OPTIONS = {
+    "planner": {"temperature": 0.2, "max_tokens": 1536, "stop": None},
+    "executor": {"temperature": 0.6, "max_tokens": 768, "stop": None},
+}
+
+
+def model_call(client, settings):
+    options = {field: settings[field] for field in ("model", "temperature", "max_tokens", "reasoning_effort")}
+
+    async def complete(messages, **tool_options):
+        started = perf_counter()
+        response = await client.complete(messages=messages, **options, **tool_options)
+        choice = next(iter(response.choices or ()), None)
+        message = choice.message if choice else None
+        tool_calls = getattr(message, "tool_calls", None)
+        return {
+            "text": message.content if message and message.content is not None else "",
+            **({"tool_calls": [call.model_dump(mode="json", exclude_none=True) for call in tool_calls]}
+               if tool_calls else {}),
+            **{name: getattr(message, name) for name in ("reasoning", "reasoning_content")
+               if getattr(message, name, None) is not None},
+            "usage": response.usage.model_dump(exclude_none=True) if response.usage else None,
+            "model": response.model, "id": response.id,
+            "finish_reason": choice.finish_reason if choice else None,
+            "seconds": round(perf_counter() - started, 6),
+        }
+
+    return complete
+
+
+def utc_now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def source_version():
+    paths = ["src/toolkit", "src/recipe/planner-centered"]
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
+    changes = subprocess.check_output(
+        ["git", "status", "--porcelain", "--", *paths], cwd=REPO_ROOT, text=True,
+    )
+    return {"baseline_commit": commit, "version": "working_tree" if changes else "committed", "paths": paths}
+
+
+def runtime_versions(packages):
+    return {
+        "python": platform.python_version(), "platform": platform.platform(),
+        "dependencies": {package: version(package) for package in packages},
+    }
 
 
 def tongji_connection(env_file=REPO_ROOT / ".env"):
@@ -56,7 +115,11 @@ def open_task(args):
         pool = AlfWorldRolloutPool(args.data_dir, "dev", [row])
         with pool.open_slot() as slot:
             settings = {**alfworld_settings(), "max_steps": args.executor_limit}
-            yield AlfWorldEnv(slot.load_task(row), **settings), task_goal(row), args.task_id, settings
+            env = AlfWorldEnv(slot.load_task(row), **settings)
+            goal = row["task"].partition("\nYour task is to: ")[2].strip()
+            if not goal:
+                raise ValueError(f"ALFWorld task {row['id']} has no goal line")
+            yield env, goal, args.task_id, settings
         return
 
     settings = {**sciworld_settings(), "max_steps": args.executor_limit}
@@ -74,9 +137,9 @@ def open_task(args):
 async def run(args):
     connection = tongji_connection()
     models = {"planner": args.planner_model, "executor": args.executor_model}
-    model_settings = {role: {**ROLE_OPTIONS[role], "model": model, "stop": None, "reasoning_effort": "none"}
+    model_settings = {role: {**ROLE_OPTIONS[role], "model": model, "reasoning_effort": "none"}
                       for role, model in models.items()}
-    context_window = load_context_window()
+    context_window = resolve_config(read_yaml_mapping(CONFIG_PATH).get("toolkit", {}))["context_window"]
     packages = (("scienceworld", "py4j") if args.benchmark == "sciworld"
                 else ("alfworld", "textworld", "fast-downward-textworld", "jericho"))
     args.run_dir.mkdir(parents=True, exist_ok=False)
@@ -105,9 +168,9 @@ async def run(args):
                 manifest.update(task_id=task_id, goal=goal, environment=settings)
                 write_json(manifest_path, manifest)
                 record = await run_stage_delegation(
-                    env=env, goal=goal, workspace_id=args.run_dir.name,
-                    planner=model_call(client, "planner", model_settings=model_settings),
-                    executor=model_call(client, "executor", model_settings=model_settings),
+                    env=env, goal=goal, benchmark=args.benchmark, workspace_id=args.run_dir.name,
+                    planner=model_call(client, model_settings["planner"]),
+                    executor=model_call(client, model_settings["executor"]),
                     executor_limit=args.executor_limit, planner_limit=args.planner_limit,
                     save=lambda payload: write_json(trial_path, payload), context_window=context_window,
                 )
@@ -141,15 +204,15 @@ def main(argv=None):
     parser.add_argument("--planner-model", default="Qwen3.8-27B")
     parser.add_argument("--executor-model", default="DeepSeek-V4.1-Flash")
     parser.add_argument("--executor-limit", type=int, default=35)
-    parser.add_argument("--planner-limit", type=int, default=8)
+    parser.add_argument("--planner-limit", type=int, help="Optional Planner call limit")
     parser.add_argument("--sciworld-task", default="test-conductivity-of-unknown-substances")
     parser.add_argument("--variation", type=int, default=300)
     parser.add_argument("--data-dir", type=Path, help="ALFWorld data directory")
     parser.add_argument("--gamefiles", type=Path, help="Verified ALFWorld development gamefile map")
     parser.add_argument("--task-id", default="4", help="ALFWorld task ID from the gamefile map")
     args = parser.parse_args(argv)
-    if min(args.executor_limit, args.planner_limit) < 1:
-        parser.error("Action and Planner call limits must be positive")
+    if args.executor_limit < 1 or (args.planner_limit is not None and args.planner_limit < 1):
+        parser.error("Action and configured Planner call limits must be positive")
     if args.benchmark == "alfworld" and (args.data_dir is None or args.gamefiles is None):
         parser.error("ALFWorld requires --data-dir and --gamefiles")
     return asyncio.run(run(args))

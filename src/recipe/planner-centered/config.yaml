@@ -1,19 +1,2 @@
-models:
-  - DeepSeek-V4.1-Flash
-  - MiniMax-M3.1-Flash
-  - GLM-5.3-Flash
-  - Qwen3.8-27B
-
-toolkit:
-  planner_generation:
-    model_name: null
-    api_base: http://127.0.0.1:3425/v1/magpie/native/tongji/v1
-    api_key: magpie
-    thinking: null
-    reasoning_effort: none
-  executor:
-    model_name: DeepSeek-V4.1-Flash
-    api_base: http://127.0.0.1:3425/v1/magpie/native/tongji/v1
-    api_key: magpie
-    thinking: null
-    reasoning_effort: none
+# Set toolkit.context_window.max_input_tokens to override the shared default.
+toolkit: {}

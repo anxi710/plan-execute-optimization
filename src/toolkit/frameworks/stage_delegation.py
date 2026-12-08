@@ -1,46 +1,71 @@
 """Run serial stage delegation over a persistent native environment."""
 
-import json
 import re
-from functools import partial
 
 from toolkit.models.context import ContextRecord, ContextWindow, ContextWindowExceeded
-from toolkit.prompts.plans import extract_plan
-from toolkit.prompts.stage_delegation import (
-    ACTION_PARAMETERS, EXECUTOR_PROMPT, EXECUTOR_TOOL_DESCRIPTIONS, PLANNER_PROMPT, REPORT_PARAMETERS,
-)
+from toolkit.prompts import extract_plan, render_planner_prompt, render_replanner_prompt
 from toolkit.rollout.log import EventLog
 from toolkit.rollout.session import RolloutSession
 
-from .tools import (
-    FunctionTool, ToolProtocolError, invoke_tool, protocol_error_name, require_text, validate_evidence_refs,
+from .tools import FunctionTool, ToolProtocolError, invoke_tool, require_text
+
+
+STAGE_PROTOCOL = "stage-delegation-v0.4"
+
+_PLAN_STEP = re.compile(
+    r"^[ \t]*(?:(?:step[ \t]*)?\d+[.):][ \t]*|step[ \t]*\d+[ \t]+)",
+    re.IGNORECASE | re.MULTILINE,
 )
+_THINK_BLOCK = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
+_KEEP_WITHOUT_OPEN_TAG = re.compile(r"^[ \t]*KEEP\s*(?i:</plan>)\s*\Z", re.MULTILINE)
+_TEXT = {"type": "string", "minLength": 1}
+_EVIDENCE = {"type": "array", "items": _TEXT, "description": "Exact excerpts from supporting observations."}
+_HELP_PARAMETERS = {
+    "type": "object",
+    "properties": {
+        "summary": _TEXT,
+        "evidence": _EVIDENCE,
+        "state_updates": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"key": _TEXT, "value": _TEXT, "evidence": _EVIDENCE},
+            "required": ["key", "value"],
+            "additionalProperties": False,
+        }},
+    },
+    "required": ["summary"],
+    "additionalProperties": False,
+}
 
 
-STAGE_PROTOCOL = "stage-delegation-v0.3"
+def _user_message(**sections):
+    content = "\n".join(f"<{tag}>\n{text}\n</{tag}>" for tag, text in sections.items() if text is not None)
+    return {"role": "user", "content": content}
 
 
-def _message(role, payload):
-    return {"role": role, "content": json.dumps(payload, ensure_ascii=False)}
+def _executor_message(actions, *, task=None, observation=None, plan=None):
+    return _user_message(task=task, observation=observation, plan=plan,
+                         available_actions="\n".join(actions or ()))
 
 
 class StageDelegationRun:
-    """Persist evidence and environment state while replacing only Executor context."""
+    """Keep one Executor session with on-demand plan updates."""
 
-    def __init__(self, env, planner, executor, goal, workspace_id, executor_limit, planner_limit, save, context_window):
+    def __init__(self, env, planner, executor, goal, benchmark, workspace_id, executor_limit, planner_limit, save,
+                 context_window):
         self.goal = goal
+        self.planner_prompt = render_planner_prompt(benchmark)
+        self.replanner_prompt = render_replanner_prompt(benchmark)
         self.executor_limit = executor_limit
         self.planner_limit = planner_limit
-        self.executor_call_limit = 2 * executor_limit + planner_limit
-        self.stage = None
+        self.executor_call_limit = 2 * executor_limit + (planner_limit or 0)
         self.stage_id = 0
-        self.remaining_plan = ""
+        self.previous_plan = ""
+        self.latest_replan_id = None
         self.environment_state = {}
         self.observations = {}
         self.visible_observations = set()
         self.executor_context = {}
         self.windows = {role: ContextWindow(**(context_window or {})) for role in ("planner", "executor")}
-        self.stage_history = []
         self.stop_reason = None
         self.record = {
             "mode": "stage-delegation", "protocol_version": STAGE_PROTOCOL, "workspace_id": workspace_id,
@@ -54,15 +79,24 @@ class StageDelegationRun:
         self.session = RolloutSession(env, {"planner": planner, "executor": executor}, log=self.log,
                                       count_dispatched=True)
         self.tools = [
-            FunctionTool("act", EXECUTOR_TOOL_DESCRIPTIONS["act"], ACTION_PARAMETERS, self._act),
-            FunctionTool("complete_stage", EXECUTOR_TOOL_DESCRIPTIONS["complete_stage"],
-                         REPORT_PARAMETERS, partial(self._report, kind="complete_stage")),
-            FunctionTool("request_help", EXECUTOR_TOOL_DESCRIPTIONS["request_help"],
-                         REPORT_PARAMETERS, partial(self._report, kind="request_help")),
+            FunctionTool(
+                "request_help",
+                "Call after local attempts reveal a blocker that needs a high-level plan change. "
+                "Choose concrete actions and search locations yourself using the latest observation and available actions. "
+                "If an object or a later action is absent from the current view, explore or check its prerequisites first. "
+                "Report what you tried, what happened, and which part of the plan is blocked.",
+                _HELP_PARAMETERS,
+                self._request_help,
+            ),
         ]
 
     def _remaining(self):
         return self.executor_limit - self.session.state.steps
+
+    def _initial_scene(self):
+        observation = self.observations[1]["observation"].removeprefix(f"{self.goal}\n\n")
+        scene = observation.removeprefix("Observation: ").strip()
+        return "" if scene == self.goal else scene
 
     def _observation(self, event):
         identifier = len(self.observations) + 1
@@ -71,8 +105,29 @@ class StageDelegationRun:
             self.observations[identifier]["action"] = event["action"]
         return self.observations[identifier]
 
-    def _evidence(self, refs):
-        return [self.observations[ref] for ref in sorted(set(refs))]
+    def _observation_text(self, ref):
+        if ref == 1:
+            return self._initial_scene()
+        return self.observations[ref]["observation"].removeprefix("Observation: ")
+
+    def _match_evidence(self, fields):
+        evidence = fields.get("evidence", [])
+        if not isinstance(evidence, list):
+            raise ToolProtocolError("invalid_evidence")
+        excerpts = [require_text(item, "evidence_excerpt") for item in evidence]
+        return {ref for ref in self.visible_observations
+                if any(excerpt in self._observation_text(ref) for excerpt in excerpts)}
+
+    def _render_evidence(self, refs):
+        entries = []
+        for ref in sorted(refs):
+            observation = self._observation_text(ref)
+            action = self.observations[ref].get("action")
+            if action is None:
+                entries.append(f"#{ref} Observation: {observation}")
+            else:
+                entries.append(f"#{ref} Action: {action}\nObservation: {observation}")
+        return "\n\n".join(entries)
 
     @staticmethod
     def _state_observation_refs(entries):
@@ -80,7 +135,7 @@ class StageDelegationRun:
 
     def _commit_report(self, fields):
         summary = require_text(fields.get("summary"), "summary")
-        refs = validate_evidence_refs(fields, self.visible_observations)
+        refs = self._match_evidence(fields) or self.visible_observations
         updates = fields.get("state_updates", [])
         if not isinstance(updates, list) or any(not isinstance(item, dict) for item in updates):
             raise ToolProtocolError("invalid_state_updates")
@@ -90,7 +145,7 @@ class StageDelegationRun:
             if key in changes:
                 raise ToolProtocolError("duplicate_state_key")
             value = require_text(item.get("value"), "state_value")
-            sources = validate_evidence_refs(item, self.visible_observations)
+            sources = sorted(self._match_evidence(item))
             previous = self.environment_state.get(key)
             if not sources and previous and previous["status"] == "evidence_linked":
                 changes[key] = {**previous, "pending_claim": value}
@@ -100,25 +155,27 @@ class StageDelegationRun:
         if changes:
             self.environment_state.update(changes)
             self.log.emit("environment_state_updated", updates=changes)
-        return {"summary": summary, "evidence_refs": refs, "state_updates": changes}
+        refs = refs | self._state_observation_refs(changes)
+        return {"summary": summary, "evidence_refs": sorted(refs), "state_updates": changes}
 
     async def _plan(self, trigger, report=None, *, report_event_id=None):
-        if self.session.attempts["planner"] >= self.planner_limit:
+        if self.planner_limit is not None and self.session.attempts["planner"] >= self.planner_limit:
             self.stop_reason = "planner_budget"
             return None
-        refs = self._state_observation_refs(self.environment_state) | {1}
-        if report:
-            refs.update(report["evidence_refs"])
-        payload = {
-            "task_goal": self.goal, "trigger": trigger, "active_stage": self.stage,
-            "remaining_plan": self.remaining_plan,
-            "remaining_environment_steps": self._remaining(), "environment_state": self.environment_state,
-            "report": report, "evidence": self._evidence(refs), "stage_history": self.stage_history,
-        }
-        messages = [
-            {"role": "system", "content": PLANNER_PROMPT},
-            _message("user", payload),
-        ]
+        if trigger == "initial":
+            prompt = self.planner_prompt
+            user = _user_message(task=self.goal, observation=self._initial_scene())
+        else:
+            refs = self._state_observation_refs(self.environment_state) | set(report["evidence_refs"])
+            help_request = report["summary"]
+            if report["state_updates"]:
+                claims = "\n".join(f"- {key}: {item.get('pending_claim', item['value'])}"
+                                   for key, item in report["state_updates"].items())
+                help_request += f"\n\nReported state:\n{claims}"
+            prompt = self.replanner_prompt
+            user = _user_message(task=self.goal, help_request=help_request,
+                                 evidence=self._render_evidence(refs), previous_plan=self.previous_plan)
+        messages = [{"role": "system", "content": prompt}, user]
         event = await self._call("planner", lambda _: messages)
         response = event["response"]
         if response.get("finish_reason") == "length":
@@ -126,57 +183,67 @@ class StageDelegationRun:
         if response.get("tool_calls"):
             raise ToolProtocolError("unavailable_tool")
         text = require_text(response.get("text"), "plan")
-        instruction = require_text(extract_plan(text, require_tags=True), "plan")
+        candidate = _THINK_BLOCK.sub("", extract_plan(text))
+        first_step = _PLAN_STEP.search(candidate)
+        keep_plan = trigger == "request_help" and first_step is None and (
+            candidate.strip() == "KEEP" or _KEEP_WITHOUT_OPEN_TAG.search(candidate) is not None
+        )
+        if keep_plan:
+            instruction = self.previous_plan
+        else:
+            instruction = require_text(candidate[first_step.start():] if first_step else "", "plan")
         decision = "continue" if trigger == "request_help" else "dispatch"
         selected = self.environment_state
         entry = {"decision": decision, "instruction": instruction, "state_refs": list(selected),
                  "model_event_id": event["event_id"]}
         if report_event_id is not None:
             entry["report_event_id"] = report_event_id
-        if instruction != self.remaining_plan:
-            parts = re.split(r"^[ \t]*(?:step[ \t]+)?\d+[.):][ \t]*", instruction,
-                             flags=re.IGNORECASE | re.MULTILINE)
-            steps = [part.strip() for part in parts if part.strip()]
+        if keep_plan:
+            entry["plan_action"] = "keep"
+        if instruction != self.previous_plan:
+            steps = [part.strip() for part in _PLAN_STEP.split(instruction) if part.strip()]
             update = {"kind": "initial" if trigger == "initial" else "revision", "steps": steps or [instruction]}
-            thinking = re.search(r"<thinking>(.*?)</thinking>", text, flags=re.DOTALL | re.IGNORECASE)
+            thinking = _THINK_BLOCK.search(text)
             if trigger != "initial" and thinking and thinking[1].strip():
                 update["reason"] = thinking[1].strip()
             entry["plan_update"] = update
-            self.remaining_plan = instruction
+            self.previous_plan = instruction
         if decision == "dispatch":
             stage = {"stage_objective": self.goal, "completion_condition": "The environment confirms task completion."}
             self.log.emit("planner_decision", **entry, next_stage_id=self.stage_id + 1, stage=stage)
             self._start_stage(stage, instruction, selected)
             return None
         self.log.emit("planner_decision", **entry)
-        refs = set(report["evidence_refs"]) | self._state_observation_refs(selected)
-        return {"planner_decision": decision, "instruction": instruction,
-                "environment_state": selected, "evidence": self._evidence(refs)}
+        if keep_plan:
+            return ("Keep the current plan. Choose the next action using the latest observation and available actions."
+                    f"\n\n{instruction}")
+        return instruction
 
     def _start_stage(self, stage, instruction, selected):
-        self.stage = stage
         self.stage_id += 1
         current = len(self.observations)
-        refs = self._state_observation_refs(selected) | {current}
+        observation = self._initial_scene() or None
         messages = [
-            {"role": "system", "content": EXECUTOR_PROMPT},
-            _message("user", {"task_goal": self.goal, "stage_id": self.stage_id, "stage": stage,
-                               "instruction": instruction, "environment_state": selected,
-                               "current_observation": self.observations[current],
-                               "evidence": self._evidence(refs - {current})}),
+            {"role": "system", "content": self.session.env.instruction},
+            _executor_message(self.session.env.get_available_actions(), task=self.goal,
+                              observation=observation, plan=instruction),
         ]
-        self.executor_context = {0: (ContextRecord(0, "", tuple(sorted(refs))), messages)}
+        refs = (current,) if observation else ()
+        self.executor_context = {0: (ContextRecord(0, "", refs), messages)}
         self.log.emit("stage_started", stage=stage, state_refs=list(selected),
                       remaining_environment_steps=self._remaining(), observation_id=current)
 
-    def _tool_result(self, event, tool, result, refs=()):
+    def _record_feedback(self, event, feedback, refs=(), *, tool=None):
         response = event["response"]
-        messages = [
-            {"role": "assistant", "content": response.get("text"), "tool_calls": response["tool_calls"]},
-            {**_message("tool", result), "tool_call_id": tool["id"]},
-        ]
         identifier = event["event_id"]
-        self.executor_context[identifier] = (ContextRecord(identifier, "", tuple(refs)), messages)
+        assistant = {"role": "assistant", "content": response.get("text")}
+        if tool is None:
+            assistant["content"] = assistant["content"] or ""
+        else:
+            assistant["tool_calls"] = response["tool_calls"]
+            feedback = {"role": "tool", "content": feedback, "tool_call_id": tool["id"]}
+            self.latest_replan_id = identifier
+        self.executor_context[identifier] = (ContextRecord(identifier, "", tuple(refs)), [assistant, feedback])
 
     async def _call(self, role, render, records=(), protected=(), **options):
         window = self.windows[role]
@@ -195,49 +262,42 @@ class StageDelegationRun:
         return event
 
     async def _executor_call(self):
-        options = {"remaining_environment_steps": self._remaining()}
-        available = self.session.env.get_available_actions()
-        if available is not None:
-            options["available_actions"] = available
         records = [record for record, _ in self.executor_context.values()]
         latest = len(self.observations)
         protected = {0, records[-1].record_id, next(
-            record.record_id for record in reversed(records) if latest in record.observation_ids
+            (record.record_id for record in reversed(records) if latest in record.observation_ids), 0,
         )}
+        if self.latest_replan_id is not None:
+            protected.add(self.latest_replan_id)
 
         def render(selected):
-            messages = [message for record in selected for message in self.executor_context[record.record_id][1]]
-            return [*messages, _message("user", options)]
+            return [message for record in selected for message in self.executor_context[record.record_id][1]]
 
         return await self._call("executor", render, records, protected, tools=[tool.schema for tool in self.tools])
 
-    async def _act(self, event, tool, fields):
-        action = require_text(fields.get("action"), "action")
-        if len(action.splitlines()) != 1:
-            raise ToolProtocolError("invalid_action")
-        result = await self.session.step(call={"event_id": event["event_id"],
-                                               "response": {"text": f"Action: {action}"}})
+    async def _act(self, event):
+        result = await self.session.step(call=event)
+        observation = result["observation"]
+        refs = ()
         if result["dispatched"]:
-            observation = self._observation(result)
-            result["observation_id"] = observation["observation_id"]
+            identifier = self._observation(result)["observation_id"]
+            result["observation_id"] = identifier
             self.log.flush()
-        else:
-            observation = {"observation": result["observation"]}
-        refs = (observation["observation_id"],) if result["dispatched"] else ()
-        self._tool_result(event, tool, {**observation, "valid": result["valid"]}, refs)
+            refs = (identifier,)
+        feedback = _executor_message(result.get("available_actions"),
+                                     observation=observation.removeprefix("Observation: "))
+        self._record_feedback(event, feedback, refs)
 
-    async def _report(self, event, tool, fields, *, kind):
+    async def _request_help(self, event, tool, fields):
         report = self._commit_report(fields)
-        report_event = self.log.emit("executor_report", report_kind=kind, model_event_id=event["event_id"], **report)
-        if kind == "complete_stage":
-            self.stage_history.append({"stage_id": self.stage_id, "stage": self.stage,
-                                       "status": "reported_complete", "summary": report["summary"]})
+        report_event = self.log.emit("executor_report", report_kind="request_help", model_event_id=event["event_id"],
+                                     **report)
         self.stop_reason = self._termination()
         if self.stop_reason is not None:
             return
-        guidance = await self._plan(kind, report, report_event_id=report_event["event_id"])
-        if guidance is not None:
-            self._tool_result(event, tool, guidance, (item["observation_id"] for item in guidance["evidence"]))
+        plan = await self._plan("request_help", report, report_event_id=report_event["event_id"])
+        if plan is not None:
+            self._record_feedback(event, plan, tool=tool)
 
     def _termination(self):
         state = self.session.state
@@ -260,12 +320,21 @@ class StageDelegationRun:
                 await self._plan("initial")
             while self.stop_reason is None:
                 call = await self._executor_call()
-                await invoke_tool(call, self.tools)
+                response = call["response"]
+                if response.get("finish_reason") == "length":
+                    raise ToolProtocolError("truncated_response")
+                if response.get("tool_calls"):
+                    if re.search(r"^Action:", (response.get("text") or "").strip(), flags=re.MULTILINE):
+                        raise ToolProtocolError("action_and_help")
+                    await invoke_tool(call, self.tools)
+                else:
+                    await self._act(call)
                 self.stop_reason = self.stop_reason or self._termination()
         except Exception as error:
-            self.stop_reason = "protocol_error" if isinstance(error, ToolProtocolError) else "runtime_error"
-            self.log.emit("decision_error" if self.stop_reason == "protocol_error" else "runtime_error",
-                          error=protocol_error_name(error))
+            is_protocol_error = isinstance(error, ToolProtocolError)
+            self.stop_reason = "protocol_error" if is_protocol_error else "runtime_error"
+            self.log.emit("decision_error" if is_protocol_error else "runtime_error",
+                          error=str(error) if is_protocol_error else type(error).__name__)
         state = self.session.state
         steps = state.steps + sum(event.get("dispatched") is True for event in self.log.events
                                   if event["type"] == "tool_error")
@@ -277,14 +346,15 @@ class StageDelegationRun:
         return self.record
 
 
-async def run_stage_delegation(*, env, planner, executor, goal, workspace_id, executor_limit, planner_limit, save,
-                               context_window=None):
-    """Run the v0.3 protocol with one Planner and one fixed Executor."""
-    for limit in (executor_limit, planner_limit):
-        if type(limit) is not int or limit < 1:
-            raise ValueError("Stage delegation budgets must be positive integers")
+async def run_stage_delegation(*, env, planner, executor, goal, benchmark, workspace_id, executor_limit,
+                               save, planner_limit=None, context_window=None):
+    """Run the task with one Planner and one Executor session."""
+    if type(executor_limit) is not int or executor_limit < 1:
+        raise ValueError("Environment action limit must be a positive integer")
+    if planner_limit is not None and (type(planner_limit) is not int or planner_limit < 1):
+        raise ValueError("Configured Planner call limit must be a positive integer")
     if getattr(env, "max_steps", executor_limit) < executor_limit:
         raise ValueError("Environment limits must permit the requested Executor budget")
     return await StageDelegationRun(
-        env, planner, executor, goal, workspace_id, executor_limit, planner_limit, save, context_window,
+        env, planner, executor, goal, benchmark, workspace_id, executor_limit, planner_limit, save, context_window,
     ).run()

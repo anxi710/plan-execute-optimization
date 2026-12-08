@@ -5,6 +5,9 @@ web/test-results/
 *.tsbuildinfo
 __pycache__/
 .impeccable/
+/experiments/alfworld-stage-delegation/runs/
+/experiments/sciworld-stage-delegation/runs/
+/object_type_ids.tsv
 /experiments/strategy-sampling/runs/
 /experiments/planner-centered/runs/
 /experiments/planner-centered/alfworld/

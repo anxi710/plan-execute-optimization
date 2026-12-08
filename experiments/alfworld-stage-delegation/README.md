@@ -1,16 +1,111 @@
 # 串行阶段委派协议
 
-2026-12-07 · 待审稿 v0.3
+2026-12-09 · v0.4 已定稿 · [运行入口](../../src/recipe/planner-centered/README.md#串行阶段委派入口)
+
+## v0.4 定稿协议
+
+研究者确认冻结 `stage-delegation-v0.4`，结束本轮小规模推演。范围是当前可运行的单 Executor 会话与按需求助。复现各轮诊断时，使用相应运行保存的源码和配置。
+
+| 环节 | 固定规则 |
+| --- | --- |
+| 初始规划 | Planner 读取公开题面和初始场景，返回覆盖整题的编号计划。其 system 指令要求先写 `<think>`，再写 `<plan>`。 |
+| 执行 | 首条 Executor user 消息给出题面、可选初始场景、计划和动作候选。后续动作反馈给出观察原文和当轮候选。每轮选择一个文本 `Action:` 或一次原生 `request_help`。具体动作、导航与搜索由 Executor 决定。 |
+| 求助与修订 | Planner 读取题面、受阻说明、按原编号排列的证据和上一次计划，返回编号的完整剩余计划，或用 `<plan>KEEP</plan>` 保留当前计划。运行器在同一 Executor 会话的工具结果中交回生效计划，沿用当前环境。 |
+| 证据与停止 | Executor 可摘录观察，运行器将摘录对应到可见观察，单独记录待确认的状态主张。运行器限制环境步数和 Executor 调用次数。Planner 默认无独立调用上限。原生环境判定成败。预算耗尽记录停止原因和当时奖励，协议或运行错误记缺评。 |
+
+实跑已覆盖整题计划、自然求助、修订后同会话续跑和 `KEEP`。四题中仍出现未尝试动作便求助、格式缺评及 ScienceWorld 较长的输入。斜面题的孤立 `</plan>` 兼容修复只用已保存回复离线核验。以上证据只覆盖开发题交互和运行边界。阶段切换、一般任务表现及学习收益仍需各自的证据。[消息与证据规则](../../src/toolkit/README.md#统一提示词) · [求助与 KEEP 四题记录](#求助边界与-keep-四题复验)
 
 ## 待审协议
 
-固定一个 Executor，由 Planner 每次委派一个阶段。新阶段开新会话，环境、环境状态记录和整题预算延续。
+以下是 2026-12-07 的 v0.3 推演草案。草案固定一个 Executor，由 Planner 每次委派一个阶段。新阶段开新会话，环境、环境状态记录和整题预算延续。
 
 1. 协议管交接和求助。Planner 派发阶段目标。Executor 回报结果、受阻点和相关证据。缺信息时沿用原会话。阶段前提失效时，改派受影响的阶段并保留有效成果。
 2. 单独维护环境状态记录。Executor 在交接或求助时提交有来源的更新，运行器保存。Planner 和下一阶段按需读取。不同任务可记录物品位置、测量结果或测试输出。任务目标来自公开输入，整题成功由环境判定。
 3. 换任务验收协议。固定消息结构、角色说明和切换规则，只替换任务输入和环境接口。用未参与设计的任务检查能否完成交接和求助。策略收益另做配对比较。
 
 ## 实机运行
+
+### 求助边界与 KEEP 四题复验
+
+按研究者指示，用新版 `request_help` 说明和重规划提示词各跑一次原四道开发题。沿用 Qwen3.8-27B Planner、DeepSeek-V4.1-Flash Executor 和上轮任务初态、采样设置及输出上限。ALFWorld 每题最多 30 个环境步，ScienceWorld 每题最多 35 步，Planner 无独立调用上限。两种环境分别串行运行，未指定模型 seed。
+
+重点核对冷却盘子题首次求助前是否已有实际搜索动作，并用 `plan_action: keep` 识别 Planner 显式保留计划的决定。记录各题原始交互与终局。运行源码为 `f41f2b8` 加工作区改动。[启动命令](runs/keep-plan-review-v04-20261208/run.sh) · [源码补丁](runs/keep-plan-review-v04-20261208/source.patch)
+
+| 任务 | 环境步 | Planner／Executor 调用 | 求助／生效 KEEP | 结果 | 实际 token |
+| --- | ---: | ---: | ---: | --- | ---: |
+| [双报纸](runs/keep-plan-review-v04-20261208/alfworld-4/trial.json) | 27 | 6／33 | 5／2 | 原生成功，奖励 1 | 195,557 |
+| [冷却盘子](runs/keep-plan-review-v04-20261208/alfworld-98/trial.json) | 8 | 4／11 | 3／3 | 原生成功，奖励 1 | 27,492 |
+| [导电性](runs/keep-plan-review-v04-20261208/sciworld-conductivity-300/trial.json) | 35 | 4／59 | 3／2 | 耗尽动作预算，奖励 0.29 | 9,617,253 |
+| [斜面摩擦](runs/keep-plan-review-v04-20261208/sciworld-friction-692/trial.json) | 0 | 6／5 | 5／3 | 第五次求助后出现 `missing_plan`，缺评 | 17,057 |
+
+冷却盘子题先发了三次求助，事件 #6、#10、#14 的正文均为 `placeholder`。Planner 在 #7、#11、#15 都明确返回 `KEEP`，后续 Executor 请求收到原计划正文。第一个环境动作发生在 #18，前往 `countertop 1`。之后 Executor 在餐桌找到并拿起盘子，第 8 步原生成功。
+
+四题共记录 10 次生效的 `KEEP`，均核对了原计划和下一条 Executor 请求的工具结果。斜面摩擦题 Planner #24 的正文有 `KEEP` 和孤立的 `</plan>`。运行器未识别这次保留，随后的协议错误终止轨迹。四题共报告 9,857,359 token。[四题离线交互](runs/keep-plan-review-v04-20261208/stage-delegation.html) · [求助与 KEEP 原文核对](runs/keep-plan-review-v04-20261208/keep-decisions.md)
+
+### 恢复双块输出四题复验
+
+按研究者指示恢复 `<think>` 和 `<plan>`，用原四道开发题各实跑一次。双报纸与冷却盘子每题 30 个环境步，导电与斜面摩擦每题 35 步。沿用 Qwen3.8-27B Planner 和 DeepSeek-V4.1-Flash Executor，Planner 单次输出上限 1,536 token，无独立调用上限。保持上轮环境、采样设置和环境内串行的运行方式，未指定模型 seed。
+
+逐条检查 Planner 原始回复、输出量和 `finish_reason`。用求助事件关联重规划调用，覆盖尚未形成规划决策的截断请求。运行源码为 `f41f2b8` 加工作区改动。[启动命令](runs/think-plan-review-v04-20261208/run.sh) · [源码补丁](runs/think-plan-review-v04-20261208/source.patch)
+
+| 任务 | 环境步 | Planner／Executor 调用 | 重规划／截断 | 结果 | 实际 token |
+| --- | ---: | ---: | ---: | --- | ---: |
+| [双报纸](runs/think-plan-review-v04-20261208/alfworld-4/trial.json) | 19 | 3／21 | 2／0 | 原生成功，奖励 1 | 82,883 |
+| [冷却盘子](runs/think-plan-review-v04-20261208/alfworld-98/trial.json) | 7 | 1／7 | 0／0 | 原生成功，奖励 1 | 15,464 |
+| [导电性](runs/think-plan-review-v04-20261208/sciworld-conductivity-300/trial.json) | 35 | 6／51 | 5／0 | 耗尽动作预算，奖励 0.19 | 7,529,313 |
+| [斜面摩擦](runs/think-plan-review-v04-20261208/sciworld-friction-692/trial.json) | 15 | 4／18 | 3／0 | 原生失败，奖励 −1 | 203,844 |
+
+10 次重规划和 4 次初始规划均以 `stop` 结束。最长的重规划是斜面题事件 #8，报告 586 个输出 token。10 条重规划原始正文都缺少 `<think>` 开标签，其中 6 条仍带有对应结束标签。导电题事件 #20 还缺少 `<plan>` 开标签，运行器提取了编号步骤，末尾的 `</plan>` 进入了工具结果。该回复以 `stop` 结束，报告 209 个输出 token。模型返回原文与结束原因见逐条摘录。[四题离线交互](runs/think-plan-review-v04-20261208/stage-delegation.html) · [重规划原文与结束原因](runs/think-plan-review-v04-20261208/replan-replies.md)
+
+### 无标签编号步骤四题复验
+
+按研究者指示，阶段委派的初始规划和重规划只要求编号步骤。每题实跑一次。继续使用双报纸 `dev/4`、冷却盘子 `dev/98`、导电性 variation 300、斜面摩擦 variation 692。沿用 Qwen3.8-27B、DeepSeek-V4.1-Flash 与原生开发集初态。Planner 无独立调用上限，单次输出上限为 1,536 token。ALFWorld 和 ScienceWorld 每题分别最多 30 和 35 个环境步。两种环境各串行运行，未指定模型 seed。
+
+核对 Planner 原始回复里的编号步骤、标签与截断状态，同时保留任务结果与求助轨迹。运行源码为 `f41f2b8` 加工作区改动。[运行命令](runs/numbered-steps-review-v04-20261208/run.sh) · [源码补丁](runs/numbered-steps-review-v04-20261208/source.patch)
+
+| 任务 | 环境步 | Planner／Executor 调用 | 求助 | 结果 | 实际 token |
+| --- | ---: | ---: | ---: | --- | ---: |
+| [双报纸](runs/numbered-steps-review-v04-20261208/alfworld-4/trial.json) | 19 | 1／19 | 0 | 原生成功，奖励 1 | 69,050 |
+| [冷却盘子](runs/numbered-steps-review-v04-20261208/alfworld-98/trial.json) | 9 | 6／15 | 5 | 原生成功，奖励 1 | 95,584 |
+| [导电性](runs/numbered-steps-review-v04-20261208/sciworld-conductivity-300/trial.json) | 35 | 6／57 | 5 | 耗尽动作预算，奖励 0.1 | 9,662,769 |
+| [斜面摩擦](runs/numbered-steps-review-v04-20261208/sciworld-friction-692/trial.json) | 15 | 1／15 | 0 | 原生成功，奖励 1 | 195,826 |
+
+全部 14 次 Planner 回复都以编号步骤开头，正文中无 `<think>` 或 `<plan>` 标签。所有回复均正常结束，最长 874 个输出 token。冷却盘子题和导电题各触发五次重规划。四题共报告 10,023,229 token，导电题占大部分。[四题离线交互页](runs/numbered-steps-review-v04-20261208/stage-delegation.html)
+
+### 重规划 user 消息复验
+
+按研究者指示，用工作区最新代码复跑双报纸 `dev/4` 与导电性 variation 300，各一次。沿用 Qwen3.8-27B Planner、DeepSeek-V4.1-Flash Executor、公开题面和原生初态。Planner 无独立调用上限。双报纸题最多 30 个环境步，导电题最多 35 步。两题并行，未指定模型 seed。源码为 `f41f2b8` 加工作区改动。[运行命令](runs/replan-review-v04-20261208/run.sh) · [源码补丁](runs/replan-review-v04-20261208/source.patch)
+
+| 任务 | 环境步 | Planner／Executor 调用 | 求助 | 结果 | 实际 token |
+| --- | ---: | ---: | ---: | --- | ---: |
+| [双报纸](runs/replan-review-v04-20261208/alfworld-4/trial.json) | 21 | 4／24 | 3 | 第三次重规划的回复截断，缺评 | 108,647 |
+| [导电性](runs/replan-review-v04-20261208/sciworld-conductivity-300/trial.json) | 35 | 1／41 | 0 | 耗尽动作预算，环境奖励 0.19 | 5,707,812 |
+
+双报纸题事件 #7 的求助正文是 `test`。事件 #44 收到第一次有实质内容的拾取阻塞报告，附观察 #8、#11、#13、#15 和上次计划。事件 #59 也发出了完整的请求，随后模型以 `length` 结束回复。三条实际请求的观察编号、动作、观察正文和上次计划均与原始轨迹核对。两题的 Executor 观察正文都省去了框架编号。[交互验收页](runs/replan-review-v04-20261208/stage-delegation.html) · [重规划 user 消息原文](runs/replan-review-v04-20261208/replan-user-prompts.md)
+
+### v0.4 四题交互验收
+
+按研究者指示，在 ScienceWorld 和 ALFWorld 的开发集各实跑两道题。检查初始计划、场景、动作候选和后续观察在真实请求里的呈现，并记录自然发生的求助与修订。各次运行从公开题面和原生初态开始。
+
+ScienceWorld 选导电性 variation 300 和斜面摩擦 variation 692，分别覆盖接线后的读数判断、两组测量后的比较。ALFWorld 选 `dev/4` 双报纸与 `dev/98` 冷却盘子，分别覆盖多个对象的追踪和放置前的状态要求。
+
+四题共用 Qwen3.8-27B Planner 和 DeepSeek-V4.1-Flash Executor。按研究者确认，Planner 无独立调用上限。ScienceWorld 每题最多 35 个环境步和 70 次 Executor 调用，ALFWorld 每题最多 30 步和 60 次 Executor 调用。两种环境各串行运行，同一时刻至多两题。[运行命令](runs/interaction-review-v04-20261208-uncapped/run.sh) · [源码补丁](runs/interaction-review-v04-20261208-uncapped/source.patch)
+
+打开[四题交互验收页](runs/interaction-review-v04-20261208-uncapped/stage-delegation.html)，从顶部切换轨迹，展开每次调用的「提示词」查看实际发出的完整消息。页内保留斜面题的两次结果。原始文件仅在本地保存。
+
+| 任务 | 环境步 | Planner／Executor 调用 | 求助 | 原生奖励与停止原因 | 实际 token |
+| --- | ---: | ---: | ---: | --- | ---: |
+| [ALFWorld 双报纸](runs/interaction-review-v04-20261208-uncapped/alfworld-4/trial.json) | 30 | 4／33 | 3 | 0，耗尽动作预算 | 200,412 |
+| [ALFWorld 冷却盘子](runs/interaction-review-v04-20261208-uncapped/alfworld-98/trial.json) | 8 | 1／8 | 0 | 1，原生成功 | 18,509 |
+| [ScienceWorld 导电性](runs/interaction-review-v04-20261208-uncapped/sciworld-conductivity-300/trial.json) | 35 | 2／36 | 1 | 0.1，耗尽动作预算 | 4,634,801 |
+| [ScienceWorld 斜面摩擦首跑](runs/interaction-review-v04-20261208-uncapped/sciworld-friction-692/trial.json) | 0 | 1／0 | 0 | 缺评，Planner 漏写 `<plan>` | 561 |
+| [ScienceWorld 斜面摩擦复跑](runs/interaction-review-v04-20261208-uncapped/sciworld-friction-692-retry/trial.json) | 20 | 1／20 | 0 | −1，原生失败 | 388,571 |
+
+双报纸题在拿着一份时遇到第二份无法拾取的阻塞。事件 #31 求助，#33 记录修订，#34 的 Executor 请求读到工具结果后继续。导电题未能确认电路有效，在事件 #51 求助，#53 得到先做对照电路的修订，#54 继续。两题共出现四次求助、四次修订和同会话续跑。导电题最后一次 Executor 请求报告 247,390 个输入 token，验收时开销主要来自这条长轨迹。
+
+源码为 `f41f2b8` 加工作区改动。运行清单记录模型、采样与依赖版本，未指定模型 seed。斜面题因首跑未进入执行，使用相同设置补跑一次，仅替换输出目录。上述五次共报告 5,242,854 token。更改 Planner 上限前中止的两个尝试另存，已返回的用量共 44,780 token，两条各有一次待回复调用，用量未知。[中止的双报纸轨迹](runs/interaction-review-v04-20261208/alfworld-4/trial.json) · [中止的导电轨迹](runs/interaction-review-v04-20261208/sciworld-conductivity-300/trial.json)
+
+### v0.3 历史轨迹
 
 在[复跑验收页](../planner-centered-v2/runs/stage-delegation-adaptive-20261208/stage-delegation.html)切换五条实机记录。两道 ALFWorld 各一条，ScienceWorld 的三次尝试均保留。左侧是环境观察，右侧是实际模型提示词和回复。新版 Planner 的有效计划更新会列出计划和触发修订的回执。页面可离线打开。[首轮验收页](../planner-centered-v2/runs/stage-delegation-live-alfworld-02/stage-delegation.html) · [导出命令](../../src/recipe/planner-centered/README.md#轨迹与报告)
 
@@ -42,7 +137,7 @@ ScienceWorld 第三次尝试沿用 variation 300、原初态、模型和预算�
 
 ### 首轮实机诊断
 
-已按 v0.3 接入真实 Planner 和固定 Executor。双报纸开发题中，Planner 实际派发三阶段。Executor 先回报持有 `newspaper 2`，再回报 `newspaper 1` 在沙发上。新阶段收到了带出处的状态条目，随后把两份报纸放进同一个抽屉，第 21 步原生成功。[真实提示词、回复与回执](../planner-centered-v2/runs/stage-delegation-live-alfworld-02/prompt-review.md) · [提示词源码](../../src/toolkit/prompts/stage_delegation.py) · [实机入口和复现](../../src/recipe/planner-centered/README.md#串行阶段委派入口)
+已按 v0.3 接入真实 Planner 和固定 Executor。双报纸开发题中，Planner 实际派发三阶段。Executor 先回报持有 `newspaper 2`，再回报 `newspaper 1` 在沙发上。新阶段收到了带出处的状态条目，随后把两份报纸放进同一个抽屉，第 21 步原生成功。[真实提示词、回复与回执](../planner-centered-v2/runs/stage-delegation-live-alfworld-02/prompt-review.md) · [实机入口和复现](../../src/recipe/planner-centered/README.md#串行阶段委派入口)
 
 | 开发题实机诊断 | 环境步／Planner 调用 | 原生结果 | 实际 token |
 | --- | --- | --- | --- |

@@ -49,6 +49,3 @@ environments:
     catalog_seed: 233
     num_products: 1000
     human_goals: false
-  terminalbench:
-    reviewed_task_versions:
-      terminal-bench/music-harmony: "2.2.1"
