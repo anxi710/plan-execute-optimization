@@ -6,9 +6,11 @@
 
 基础库提供模型、环境、提示词、运行框架、任务加载和轨迹等可复用组件。Recipe 使用 toolkit 中已有的对应组件，包括提示词与解析逻辑。替换或自行实现已有组件须取得研究者明确授权。依赖方向由 recipe 指向 toolkit。每份 recipe 负责装配组件、编排实验流程，并记录选用的模型、提示词、benchmark、对照条件和预算。Python 环境由调用方提供。
 
+[串行阶段委派](frameworks/stage_delegation.py)复用 `RolloutSession`、`FunctionTool`、`EventLog` 和 `ContextWindow`。Planner 在初始派发、Executor 交付或求助时收到请求。同阶段澄清保留会话，新委派开启新会话。状态条目引用可见观察，运行器保留环境和预算。ALFWorld 与 ScienceWorld 共用[角色提示和工具说明](prompts/stage_delegation.py)。[单任务实机入口](../recipe/planner-centered/README.md#串行阶段委派入口)
+
 ## 统一提示词
 
-框架按实际 `mode` 和 benchmark 调用 `load_framework_prompts(mode, benchmark)`，直接选择一份提示词模块。Full-plan 与 sub-plan 在目录层面区分，不再先加载环境通用指令、再拼接框架例外。渲染、解析函数与 `PlanInjection` 仍从 `toolkit.prompts` 导入。
+下述六配置按实际 `mode` 和 benchmark 调用 `load_framework_prompts(mode, benchmark)`，直接选择一份提示词模块。Full-plan 与 sub-plan 在目录层面区分。渲染、解析函数与 `PlanInjection` 从 `toolkit.prompts` 导入。
 
 | 运行配置 | 提示词目录 | 规划范围 |
 | --- | --- | --- |
@@ -37,7 +39,7 @@ ALFWorld、ScienceWorld 和 WebShop 的 `environments.<benchmark>.instruction_pa
 
 Executor 不维护手写动作目录。ALFWorld 的候选缓存方式参考 verl-agent 的 admissible commands 接口，每次原生 reset/step 后更新。候选只加入 Executor 消息，Planner 使用原始公开观察与已经执行的动作，不额外接收这份候选目录。
 
-静态 Executor 模板只说明使用规则；具体列表在最终请求中以 `Available actions: ...` 动态附加。普通 rollout 由 [`BaseEnv`](envs/base.py) 在 reset/step 时加入，框架运行由 [`_executor_context()`](frameworks/runtime.py) 从当前环境重新读取并加入，两者共用 [`render_action_feedback()`](prompts/templates.py)。核查模型实际可见内容应读取轨迹中的 `model_call.messages`。[当前与旧轨迹的核查边界](../../DISCUSSION.md#planner-能力说明与动作接口)
+静态 Executor 模板只说明使用规则。普通 rollout 由 [`BaseEnv`](envs/base.py) 在 reset/step 时加入 `Available actions: ...`。六配置由 [`_executor_context()`](frameworks/runtime.py) 从当前环境重新读取，接到请求里。串行阶段委派将当轮菜单放在 `available_actions`。核查实际输入时读取轨迹中的 `model_call.messages`。[当前与旧轨迹的核查边界](../../DISCUSSION.md#planner-能力说明与动作接口)
 
 | 后端 | Executor 动作接口 |
 | --- | --- |

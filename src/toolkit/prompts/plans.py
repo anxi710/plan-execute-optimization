@@ -3,6 +3,8 @@
 import re
 
 
-def extract_plan(text):
+def extract_plan(text, *, require_tags=False):
     match = re.search(r"<plan>(.*?)</plan>", text, flags=re.DOTALL | re.IGNORECASE)
-    return (match.group(1) if match else text).strip()
+    if match:
+        return match.group(1).strip()
+    return "" if require_tags else text.strip()

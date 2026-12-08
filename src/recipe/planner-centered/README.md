@@ -1,6 +1,21 @@
 # Planner-Centered Recipe
 
-本入口为 [planner-centered-v2](../../../experiments/planner-centered-v2/README.md) 准备未经本项目专项训练的框架性能测试。复用 `toolkit.frameworks`，只支持 `two-phase-v3` 的 EO、PE-S、PE-D-F/S 和 PC-F/S。旧实验文件保留，当前代码不提供旧控制流、旧字段解析、历史评分回填或跨运行融合；重现旧实验需检出对应源码。
+本目录提供 [planner-centered-v2](../../../experiments/planner-centered-v2/README.md) 的六配置评测，也提供独立的串行阶段委派诊断入口。六配置矩阵使用 `two-phase-v3` 的 EO、PE-S、PE-D-F/S 和 PC-F/S。重现历史实验时使用其记录的源码版本。
+
+## 串行阶段委派入口
+
+使用 [Toolkit 的环境配置](../../toolkit/README.md#alfworld-与-scienceworld) 创建持久 Conda 环境 `planner-eval`。从仓库根目录启动一条开发任务。此入口读取进程环境或仓库 `.env` 中的 `TONGJI_API_BASE` 和 `TONGJI_API_KEY`，先用 `/models` 核对两种模型。
+
+```bash
+conda run --no-capture-output -n planner-eval \
+  python src/recipe/planner-centered/stage_delegation.py \
+  --run-dir experiments/planner-centered-v2/runs/stage-delegation-dev-01 \
+  --executor-limit 35 --planner-limit 8
+```
+
+默认运行 ScienceWorld 开发集导电性任务 variation 300。ALFWorld 使用 `--benchmark alfworld`，并提供 `--data-dir`、`--gamefiles` 和 `--task-id`。输出目录须为新目录。`trial.json` 保存实际请求、模型回复、动作、阶段切换、状态更新和原生结果。`manifest.json` 保存运行设置。此入口沿用 `config.yaml` 与 Toolkit 的 `context_window` 配置。所有模型调用计入成本，动作和 Planner 调用分别设限。[协议提示词](../../toolkit/prompts/stage_delegation.py) · [待审协议与实机记录](../../../experiments/alfworld-stage-delegation/README.md)
+
+Planner 返回 `<thinking>` 和 `<plan>`。运行器将计划正文交给 Executor，完整的 Planner 回复留在原始日志。规划覆盖整题，执行反馈可触发剩余计划更新。首次派发和交付后开启新会话，求助后沿用当前会话。
 
 ## 配置与单任务验收
 
