@@ -21,7 +21,7 @@
 
 当前 Executor 不再加载示例。用当前 Recipe 执行时，请使用新运行目录，不要续跑首轮。复现首轮请参考[原运行记录](../../../experiments/strategy-sampling/README.md#运行与产物)。
 
-使用 `planner-worlds` Conda 环境或项目 Docker 工作区，并准备 ALFWorld 数据。[环境与数据准备](../../toolkit/README.md#环境与数据)
+使用 `planner-eval` Conda 环境或项目 Docker 工作区，并准备 ALFWorld 数据。[环境与数据准备](../../toolkit/README.md#环境与数据)
 
 在本方案的 [`config.yaml`](config.yaml) 设置 `run_dir` 和 `data_dir`。采样、执行和分析参数由本方案维护。运行时，`toolkit` 下的字段覆盖[基础库默认值](../../toolkit/config.yaml)中同名字段，不改写公共文件。例如，`toolkit.environments.alfworld.max_steps` 只调整本方案的 ALFWorld 步数上限，采样提示与实际执行都使用它。
 

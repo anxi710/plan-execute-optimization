@@ -14,8 +14,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import ijson
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from toolkit.utils.files import write_json, write_jsonl
@@ -43,6 +41,7 @@ def goal_key(instruction):
 
 
 def prepare_catalog(output, *, catalog, attributes, human_annotations, official_goals=None, require_full=True):
+    import ijson
     from web_agent_site.engine import engine
     from web_agent_site.engine.goal import get_human_goals
 

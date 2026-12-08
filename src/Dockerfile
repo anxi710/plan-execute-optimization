@@ -14,10 +14,14 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends build-essential cmake \
     && rm -rf /var/lib/apt/lists/*
 COPY toolkit/requirements.txt toolkit/requirements-core.txt toolkit/
+COPY toolkit/scripts/repair_textworld_wheel.py toolkit/scripts/
 RUN mkdir /build-bin \
     && printf '%s\n' '#!/bin/sh' 'exec /usr/bin/make "$@" -j4' > /build-bin/make \
     && chmod +x /build-bin/make \
-    && PATH="/build-bin:$PATH" python -m pip wheel --no-cache-dir --wheel-dir /wheels -r toolkit/requirements.txt
+    && python -m pip install --no-cache-dir wheel==0.48.0 \
+    && python -m pip download --no-cache-dir --only-binary=:all: --no-deps --dest /textworld textworld==1.7.0 \
+    && textworld_wheel="$(python toolkit/scripts/repair_textworld_wheel.py /textworld/textworld-1.7.0-*.whl /textworld/fixed)" \
+    && PATH="/build-bin:$PATH" python -m pip wheel --no-cache-dir --wheel-dir /wheels -r toolkit/requirements.txt "$textworld_wheel"
 
 FROM runtime-base
 RUN --mount=type=bind,from=wheels,source=/wheels,target=/wheels,readonly \

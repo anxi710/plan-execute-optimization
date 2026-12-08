@@ -5,6 +5,7 @@ faiss-cpu==1.12.0
 Flask==2.1.3
 gym==0.26.2
 huggingface-hub==0.34.6
+ijson==3.4.0.post0
 nltk==3.9.2
 numpy==1.26.4
 onnxruntime==1.23.2

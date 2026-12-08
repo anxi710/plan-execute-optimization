@@ -186,7 +186,7 @@ SciWorld 可用 `tasks.sciworld.SciWorldTask.load_tasks()` 和 `envs.sciworld_en
 | 后端 | Python 3.11 运行依赖 | 旧评测目录如何复用 |
 | --- | --- | --- |
 | [ALFWorld 0.4.2](https://pypi.org/project/alfworld/0.4.2/) | [TextWorld 1.7.0](https://pypi.org/project/textworld/1.7.0/)、`base_config.yaml` 和配置指向的游戏数据。上游用 `traj_data.json` 筛选任务类型，用 `game.tw-pddl` 加载可运行游戏。文本模式不需要 Java 或视觉权重。 | 可挂载原 `data/alfworld/`，复用 `json_2.1.1/` 下的游戏和配套 `logic/`。`alfworld_<split>_tasks.jsonl` 是项目的选题文本；重复 rollout 使用已核对的 JSONL 游戏映射，不读取旧 `gamefile_id.txt`。 |
-| [ScienceWorld 1.2.3](https://pypi.org/project/scienceworld/1.2.3/) | Java（本项目验证 OpenJDK 21）和 Py4J。wheel 内置模拟器 JAR 和任务目录，无需另下载游戏数据。 | 可挂载原 `data/sciworld/`。`sciworld_<split>_tasks.jsonl` 固定任务和 variation；`max_steps.json` 提供项目的逐类预算。Toolkit 不直接读取旧 `*_indices.json` 或 `taskname2id.json`，默认也不读取旧 JAR。 |
+| [ScienceWorld 1.2.3](https://pypi.org/project/scienceworld/1.2.3/) | OpenJDK 21 或已验证的宿主机 OpenJDK 25.0.5.1，以及 Py4J 0.10.9.9。Python 和 Java 通过本机回环连接。安装包内置模拟器 JAR 和任务。 | 可挂载原 `data/sciworld/`。`sciworld_<split>_tasks.jsonl` 固定任务和 variation；`max_steps.json` 提供项目的逐类预算。Toolkit 不直接读取旧 `*_indices.json` 或 `taskname2id.json`，默认也不读取旧 JAR。 |
 
 ALFWorld 无现成数据时，按[官方指南](https://github.com/alfworld/alfworld#quickstart)准备游戏数据。官方 `alfworld-download` 默认也下载视觉检测器，但文本回放不使用它；已有游戏数据无需重复下载。上游游戏数据不替代项目选题 JSONL。ScienceWorld 不需要预先打开所有容器；[官方说明](https://github.com/allenai/ScienceWorld#simplifications)中的 `easy` 不含 `openContainers`。
 
@@ -206,40 +206,33 @@ WebShop 使用 Princeton 官方源码快照 `64fa2a5` 的文本 API。Python 3.1
 
 按 Recipe 选用的 benchmark 创建对应环境。ALFWorld 和 ScienceWorld 共用 Python 3.11。WebShop 文本后端单独安装旧版 Gym、NumPy 1.26 和 Java 搜索依赖。Harbor 使用 Python 3.12。拆分方式参考 [verl-agent 的环境安装说明](https://github.com/langfengQ/verl-agent#install-supported-environments)。
 
-从仓库根目录运行相应命令。已有环境可以用于检查。本机测试使用 `plan-test` 和隔离的依赖安装目录。
+从仓库根目录运行命令。当前本机使用 `planner-eval` 运行 ALFWorld 和 ScienceWorld。早期实验的 `plan-test` 环境见各自的实验记录。
 
 #### ALFWorld 与 ScienceWorld
 
+在 Linux x86_64 从 `conda-forge` 创建环境。Python 3.11.18 供两个后端使用，OpenJDK 21.0.13.1 供 ScienceWorld 使用。编译 TextWorld 的依赖需要 C/C++ 编译器、`make` 和 CMake。已有系统工具可以直接使用。缺少这些工具时，在创建命令中加入 `c-compiler cxx-compiler make cmake`。
+
 ```bash
-conda create -n planner-worlds --override-channels -c conda-forge \
-  python=3.11 pip openjdk=21 c-compiler cxx-compiler make cmake
-conda activate planner-worlds
-python -m pip install -r src/toolkit/requirements.txt
+conda create -n planner-eval --override-channels -c conda-forge \
+  python=3.11.18 pip=26.3 wheel=0.48.0 openjdk=21.0.13.1
+conda activate planner-eval
+
+textworld_dir=$(mktemp -d)
+python -m pip download --index-url https://pypi.org/simple --only-binary=:all: --no-deps \
+  --dest "$textworld_dir" textworld==1.7.0
+textworld_wheel=$(python src/toolkit/scripts/repair_textworld_wheel.py \
+  "$textworld_dir"/textworld-1.7.0-*.whl "$textworld_dir/fixed")
+python -m pip install --index-url https://pypi.org/simple \
+  -r src/toolkit/requirements.txt "$textworld_wheel"
+python -m pip check
 java -version
 ```
 
-编译工具用于安装 TextWorld 的源码依赖。两个后端可使用上文列出的本地数据。
+[依赖清单](requirements.txt)固定 Toolkit 核心包、两个后端及模拟器依赖版本。命令先修复 TextWorld Linux wheel 多余的空行，让 pip 能读取 `Tag` 平台字段。[修复脚本](scripts/repair_textworld_wheel.py)重建安装记录，并逐文件核对包内代码和数据。安装后，临时 wheel 目录可清理。[官方发布包](https://pypi.org/project/textworld/1.7.0/)
 
-<details>
-<summary>TextWorld 1.7.0 平台标签与本机依赖修复</summary>
+上述版本组合在一个新建环境通过 `pip check`，并重放了两个后端的已有原生轨迹。记录中的早期 ScienceWorld 模型运行使用宿主机 OpenJDK 25.0.5.1。
 
-本轮下载的官方 Linux 1.7.0 wheel 在 `WHEEL` 文件的 `Tag:` 前多了一行空行。pip 按头字段读取时得不到平台标签，因此 `pip check` 报 `textworld 1.7.0 is not supported on this platform`。实际 ALFWorld 重载与动作可运行。这是所检查 wheel 的元数据错误，不据此降级环境版本。[官方发布包](https://pypi.org/project/textworld/1.7.0/)
-
-[修复脚本](scripts/repair_textworld_wheel.py)只移动该标签到头部并由 `wheel` 重建 `RECORD`，逐文件确认代码与数据不变。需要 `wheel` 包，修复后再安装：
-
-```bash
-python -m pip download --no-deps --dest /tmp/textworld-wheel textworld==1.7.0
-python src/toolkit/scripts/repair_textworld_wheel.py \
-  /tmp/textworld-wheel/textworld-1.7.0-py3-none-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl \
-  /tmp/textworld-wheel/fixed
-python -m pip install --no-index --no-deps --force-reinstall \
-  /tmp/textworld-wheel/fixed/textworld-1.7.0-py3-none-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl
-python -m pip check
-```
-
-本机 `plan-test` 另有已有 Hugging Face 包冲突：`transformers 5.17.0` 要求 `huggingface-hub>=1.5,<2`，`tokenizers 0.23.2` 要求 `<2`，原安装值是 `2.1.1`。本轮将 hub 调整为 `1.33.0`，保留其余两包，再通过导入检查与 `pip check`。这项本机修复不加入主 requirements；WebShop 的独立环境仍按其专用依赖安装，不混用两套 Hugging Face 版本。
-
-</details>
+运行 ALFWorld 前，将 `ALFWORLD_DATA` 设为游戏数据目录。ScienceWorld 可以直接从安装包加载任务。[离线与后端检查](#使用与检查)
 
 #### WebShop 文本后端
 
@@ -305,7 +298,7 @@ docker --context default run --rm -it --init \
 
 ## 使用与检查
 
-以下命令从仓库根目录运行工具集离线测试。使用上文的 `planner-worlds`、`planner-webshop` 或项目 Docker 工作区。Recipe 的集成检查见对应的运行说明。[战略采样 Recipe](../recipe/strategy-sampling/README.md#运行)
+以下命令从仓库根目录运行工具集离线测试。使用上文的 `planner-eval`、`planner-webshop` 或项目 Docker 工作区。Recipe 的集成检查见对应的运行说明。[战略采样 Recipe](../recipe/strategy-sampling/README.md#运行)
 
 ```bash
 PYTHONPATH=src python -m unittest discover -s src/toolkit/tests -q
