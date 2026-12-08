@@ -310,9 +310,5 @@ export function searchDocuments(query: string): DocumentSearchResult[] {
 
 // Directory indexes describe storage rules; nested README files can be real records.
 export function getRecordDocuments(category: 'paper' | 'experiment', collection = documents): ResearchDocument[] {
-  const indexPath = category === 'paper' ? 'papers/README.md' : 'experiments/README.md';
-  return collection.filter((document) => document.category === category && document.path !== indexPath);
+  return collection.filter((document) => document.category === category && !/^(papers|experiments)\/README\.md$/i.test(document.path));
 }
-
-export const paperDocuments = getRecordDocuments('paper');
-export const experimentDocuments = getRecordDocuments('experiment');

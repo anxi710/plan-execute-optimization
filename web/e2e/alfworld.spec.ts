@@ -115,7 +115,7 @@ async function expectRawCalls(reader: Locator, trialId: string) {
 
 test.beforeEach(async ({ page }) => { await mockData(page) })
 
-test('reads six current protocols with lazy trajectories, filters, raw calls and observation references', async ({ page }) => {
+test('reads saved six-configuration results with lazy trajectories, filters, raw calls and observation references', async ({ page }) => {
   const errors: string[] = []
   const traceRequests: string[] = []
   page.on('pageerror', error => errors.push(error.message))

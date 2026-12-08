@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   documents,
-  experimentDocuments,
   getDocument,
   getRecordDocuments,
-  paperDocuments,
   parseQuestionGroups,
   parseResearch,
   research,
@@ -28,10 +26,10 @@ describe('repository content', () => {
   it('does not count directory index pages as paper or experiment records', () => {
     expect(documents.some((document) => document.path === 'papers/README.md')).toBe(true);
     expect(documents.some((document) => document.path === 'experiments/README.md')).toBe(true);
-    expect(paperDocuments.every((document) => document.path !== 'papers/README.md')).toBe(true);
-    expect(experimentDocuments.every((document) => document.path !== 'experiments/README.md')).toBe(true);
+    expect(getRecordDocuments('paper').every((document) => document.path !== 'papers/README.md')).toBe(true);
+    expect(getRecordDocuments('experiment').every((document) => document.path !== 'experiments/README.md')).toBe(true);
     const records = [
-      { id: 'papers/README', path: 'papers/README.md', title: 'Index', category: 'paper' as const, markdown: '' },
+      { id: 'papers/Readme', path: 'papers/Readme.md', title: 'Index', category: 'paper' as const, markdown: '' },
       { id: 'papers/example/README', path: 'papers/example/README.md', title: 'A paper note', category: 'paper' as const, markdown: '' },
       { id: 'experiments/README', path: 'experiments/README.md', title: 'Index', category: 'experiment' as const, markdown: '' },
       { id: 'experiments/example/README', path: 'experiments/example/README.md', title: 'An experiment', category: 'experiment' as const, markdown: '' },

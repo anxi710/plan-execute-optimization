@@ -43,7 +43,7 @@ function useJson<T>(url: string) {
 }
 
 function LoadError({ error, reload, index = false }: { error: string; reload: () => void; index?: boolean }) {
-  return <Alert type="error" showIcon title={index ? '实验数据尚未就绪' : '轨迹读取失败'} description={<><p>{error}。{index ? '请先在仓库根目录运行本地导出命令，再重试。' : '请重试，或重新导出本地数据。'}</p>{index && <code>python src/recipe/planner-centered/export_alfworld.py --run-dir experiments/planner-centered-v2/runs/&lt;run-name&gt;</code>}<p><Button onClick={reload}>重新读取</Button></p></>} />;
+  return <Alert type="error" showIcon title={index ? '实验数据尚未就绪' : '轨迹读取失败'} description={<><p>{error}。请核对本地历史运行的导出目录，再重试。</p><p><Button onClick={reload}>重新读取</Button></p></>} />;
 }
 
 function Analysis({ data }: { data: AlfworldIndex }) {

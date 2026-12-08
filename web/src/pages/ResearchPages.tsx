@@ -5,7 +5,7 @@ import {
   HistoryOutlined, ReadOutlined,
 } from '@ant-design/icons';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { historicalCandidates, historicalResearch, documents, getDocument, questionGroups, questions, research } from '../content';
+import { historicalCandidates, historicalResearch, getDocument, getRecordDocuments, questionGroups, questions, research } from '../content';
 import Markdown from '../components/Markdown';
 
 const { Title, Text } = Typography;
@@ -101,7 +101,7 @@ export function QuestionPage() {
 
 export function Collection({ category }: { category: 'paper' | 'experiment' }) {
   const isPaper = category === 'paper';
-  const records = documents.filter((item) => item.category === category && !/^(papers|experiments)\/README\.md$/i.test(item.path));
+  const records = getRecordDocuments(category);
   const index = getDocument(isPaper ? 'papers/README' : 'experiments/README');
   return <>
     <PageHeader title={isPaper ? '文献阅读' : '实验记录'} description={isPaper ? '从一个明确问题出发，让原文证据改变判断。' : '把方案、运行与分析放在一起，保留可复核的证据。'} extra={<Tag bordered={false}>{records.length} 份记录</Tag>} />
