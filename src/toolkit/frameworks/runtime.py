@@ -9,7 +9,10 @@ from toolkit.models.context import ContextRecord, ContextWindow, ContextWindowEx
 from toolkit.rollout.log import EventLog
 from toolkit.rollout.session import RolloutSession
 
-from .tools import FunctionTool, ToolProtocolError, invoke_tool
+from .tools import (
+    FunctionTool, ToolProtocolError, invoke_tool, parse_planner_json as _planner_json,
+    protocol_error_name as _error_name, require_text as _text, validate_evidence_refs as _refs,
+)
 
 
 FRAMEWORK_PROTOCOL = "two-phase-v3"
@@ -74,32 +77,6 @@ def _plan_schema(scope, *, pc, initial):
     return {"type": "object", "properties": fields, "required": required}
 
 
-def _planner_json(event):
-    response = event["response"]
-    if response.get("finish_reason") == "length":
-        raise ToolProtocolError("truncated_response")
-    if response.get("tool_calls"):
-        raise ToolProtocolError("unavailable_tool")
-    text = response.get("text")
-    if isinstance(text, str):
-        fenced = re.fullmatch(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```", text.strip(), re.DOTALL | re.IGNORECASE)
-        if fenced:
-            text = fenced[1]
-    try:
-        fields = json.loads(text)
-    except (TypeError, json.JSONDecodeError) as error:
-        raise ToolProtocolError("invalid_planner_json") from error
-    if not isinstance(fields, dict):
-        raise ToolProtocolError("invalid_planner_json")
-    return fields
-
-
-def _text(value, field):
-    if not isinstance(value, str) or not value.strip():
-        raise ToolProtocolError(f"missing_{field}")
-    return value.strip()
-
-
 def _positive_id(value, field):
     if type(value) is not int or value < 1:
         raise ToolProtocolError(f"invalid_{field}")
@@ -117,13 +94,6 @@ def _full_plan(value):
     if len({item["id"] for item in result}) != len(result):
         raise ToolProtocolError("duplicate_subplan_id")
     return result
-
-
-def _refs(fields, visible):
-    refs = fields.get("evidence_refs", [])
-    if not isinstance(refs, list) or any(type(ref) is not int or ref not in visible for ref in refs):
-        raise ToolProtocolError("unknown_evidence_ref")
-    return list(dict.fromkeys(refs))
 
 
 def _list(fields, name, previous):
@@ -560,7 +530,3 @@ class FrameworkRun:
             }
             self.log.emit("verifier", **self.record["outcome"])
         return self.record
-
-
-def _error_name(error):
-    return str(error) if isinstance(error, ToolProtocolError) else type(error).__name__

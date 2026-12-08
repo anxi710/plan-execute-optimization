@@ -1,6 +1,7 @@
 """Bind tool declarations to their local execution handlers."""
 
 import json
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
@@ -49,3 +50,40 @@ async def invoke_tool(event, tools):
     if not isinstance(fields, dict):
         raise ToolProtocolError("invalid_tool_arguments")
     return await available[name].handler(event, call, fields)
+
+
+def parse_planner_json(event):
+    response = event["response"]
+    if response.get("finish_reason") == "length":
+        raise ToolProtocolError("truncated_response")
+    if response.get("tool_calls"):
+        raise ToolProtocolError("unavailable_tool")
+    text = response.get("text")
+    if isinstance(text, str):
+        fenced = re.fullmatch(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```", text.strip(), re.DOTALL | re.IGNORECASE)
+        if fenced:
+            text = fenced[1]
+    try:
+        fields = json.loads(text)
+    except (TypeError, json.JSONDecodeError) as error:
+        raise ToolProtocolError("invalid_planner_json") from error
+    if not isinstance(fields, dict):
+        raise ToolProtocolError("invalid_planner_json")
+    return fields
+
+
+def require_text(value, field):
+    if not isinstance(value, str) or not value.strip():
+        raise ToolProtocolError(f"missing_{field}")
+    return value.strip()
+
+
+def validate_evidence_refs(fields, visible):
+    refs = fields.get("evidence_refs", [])
+    if not isinstance(refs, list) or any(type(ref) is not int or ref not in visible for ref in refs):
+        raise ToolProtocolError("unknown_evidence_ref")
+    return list(dict.fromkeys(refs))
+
+
+def protocol_error_name(error):
+    return str(error) if isinstance(error, ToolProtocolError) else type(error).__name__
