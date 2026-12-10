@@ -6,6 +6,24 @@ from pathlib import Path
 
 BENCHMARKS = ("alfworld", "sciworld", "webshop")
 
+_HELP_EXCEPTION = " unless you call the available request_help tool"
+_HELP_GUIDANCE = (
+    "\n\nIf local checks cannot resolve a blocker, call request_help instead of writing an Action line.\n"
+    "Describe what you tried and what you observed. You can quote short excerpts from the observations as evidence."
+)
+_HELP_BLOCKER = "after local attempts reveal a blocker that needs a high-level plan change. "
+_HELP_DETAILS = (
+    "Choose concrete actions and search locations yourself using the latest observation and available actions. "
+    "If an object or a later action is absent from the current view, explore or check its prerequisites first. "
+    "Report what you tried, what happened, and which part of the plan is blocked."
+)
+REQUEST_HELP_DESCRIPTION = f"Call {_HELP_BLOCKER}{_HELP_DETAILS}"
+EXECUTOR_ACTION_RULES = (
+    f"\n\nWrite exactly one nonempty Action: <command> line per turn{_HELP_EXCEPTION}.\n"
+    "You may include a brief Thought: line before it. Thought is reasoning text, not an environment command."
+    + _HELP_GUIDANCE
+)
+
 REPLANNING_GUIDANCE = """
 
 Use the task, the previous plan, Executor's help request, and execution evidence.
@@ -50,7 +68,7 @@ def render_planner_prompt(benchmark: str, task: str | None = None) -> str:
 
 def render_replanner_prompt(benchmark: str) -> str:
     response_format = _STAGE_PLAN_RESPONSE_FORMAT.format(
-        plan_instruction="Write KEEP alone inside the plan block to retain the previous plan. "
+        plan_instruction="Write KEEP alone inside the plan block as <plan>KEEP</plan> to retain the previous plan. "
                          "For a revision, write the complete remaining plan as numbered steps.",
     )
     return _benchmark_prompts(benchmark).REPLANNER_TEMPLATE + response_format
@@ -71,6 +89,15 @@ def load_executor_instruction(benchmark: str, instruction_path: str | Path | Non
     if instruction_path is not None:
         return Path(instruction_path).read_text(encoding="utf-8")
     return _benchmark_prompts(benchmark).EXECUTOR_PROMPT
+
+
+def without_executor_help(instruction: str) -> str:
+    return instruction.replace(_HELP_EXCEPTION, "").replace(_HELP_GUIDANCE, "")
+
+
+def with_replan_action(instruction: str) -> str:
+    return (without_executor_help(instruction)
+            + f"\n\nChoose Action: replan {_HELP_BLOCKER}{_HELP_DETAILS} Use the Thought: line for this report.")
 
 
 def render_executor_prompt(instruction: str, task: str) -> str:

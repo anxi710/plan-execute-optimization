@@ -6,7 +6,7 @@
 
 基础库提供模型、环境、提示词、运行框架、任务加载和轨迹等可复用组件。Recipe 使用 toolkit 中已有的对应组件，包括提示词与解析逻辑。替换或自行实现已有组件须取得研究者明确授权。依赖方向由 recipe 指向 toolkit。每份 recipe 负责装配组件、编排实验流程，并记录选用的模型、提示词、benchmark、对照条件和预算。Python 环境由调用方提供。
 
-已定稿的 [v0.4 执行协议](frameworks/stage_delegation.py)复用 `RolloutSession`、`FunctionTool`、`EventLog` 和 `ContextWindow`。Planner 先给整题计划，Executor 用文本 `Action: <command>` 执行。唯一的原生工具 `request_help` 将求助和证据交给 Planner，生效的计划正文作为工具结果回到同一会话。状态条目引用可见观察，运行器保留环境和预算。[单任务实机入口](../recipe/planner-centered/README.md#串行阶段委派入口)
+[v0.5 执行协议](frameworks/stage_delegation.py)复用 `RolloutSession`、`EventLog` 和 `ContextWindow`。Planner 先给整题计划，Executor 用文本 `Action: <command>` 执行。默认通过 `Action: replan` 求助，生效的计划回到同一会话。求助渠道对照也支持原生 `request_help` 工具。运行器在求助期间保留环境和预算。[单任务实机入口](../recipe/planner-centered/README.md#串行阶段委派入口) · [求助渠道复验](../recipe/stage-delegation/README.md#求助渠道复验)
 
 ## 统一提示词
 
@@ -16,9 +16,11 @@
 
 阶段委派的首条 Executor 用户消息用 `<task>` 给出题面、用 `<plan>` 交付初始计划，用 `<available_actions>` 列出动作候选。有初始场景时，用独立的 `<observation>` 块呈现。动作反馈使用 `<observation>` 和 `<available_actions>`，分别给出观察原文和每行一条的动作候选。
 
-Executor 自行选择具体动作和搜索位置。局部尝试后，若证据表明需要改变高层计划，可以调用 `request_help`，报告尝试、结果和受阻的计划部分。求助时可以摘录观察原文。运行器把摘录匹配到可见观察。求助没有匹配到摘录时，运行器附上当前上下文中保留的动作与观察。状态主张的摘录单独匹配，缺少匹配时保留为待确认。
+在 `run_stage_delegation` 中传入 `planner=None` 时，可用 `scoring_rules` 和 `initial_plan` 分别在首条用户消息中加入判分说明和离线规划。系统提示、动作候选与工具权限沿用直接执行条件。[ALFWorld 的 MPO 和判分规则对照](../recipe/stage-delegation/README.md#mpo-首条消息对照)
 
-若原计划可行、问题可通过局部探索解决，或阻塞证据不足，Planner 在 `<plan>` 内单独返回 `KEEP`。开标签缺失时，运行器也识别没有编号步骤、以独立的 `KEEP` 和 `</plan>` 结尾的重规划回复。运行器记录保留决定，并把当前计划原样附在工具结果中。证据支持改变高层路线时，Planner 返回修订后的完整剩余计划。Executor 在同一会话继续。运行预算由运行器执行。轨迹保存结构化事件、预算和实际发送的 `model_call.messages`。
+Executor 自行选择具体动作和搜索位置。局部尝试后，若证据表明需要改变高层计划，可以从动作候选中选择 `replan`，并在 `Thought:` 写明尝试、结果和受阻的计划部分。运行器拦截该动作，附上可见观察，将更新后的计划与动作候选一起送回 Executor。工具条件用 `request_help` 提交结构化求助。运行器将摘录匹配到可见观察，找不到匹配时附上当前上下文中的动作和观察。两种求助都不消耗环境步。
+
+若原计划可行、问题可通过局部探索解决，或阻塞证据不足，Planner 返回 `<plan>KEEP</plan>`。重规划解析也接受这段原文后恰好多出一个 `</plan>`，两段之间可以有空白。证据支持改变高层路线时，Planner 返回修订后的完整剩余计划。Executor 在同一会话继续。轨迹保存求助渠道、结构化事件、预算和实际发送的 `model_call.messages`。
 
 环境适配器提供动作候选。普通 rollout 在反馈中用 `Available actions` 显示候选。Planner 使用可见观察和执行反馈。
 

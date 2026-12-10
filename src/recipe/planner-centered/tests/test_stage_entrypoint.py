@@ -77,14 +77,16 @@ class StageEntrypointTest(unittest.TestCase):
                 "<observation>\nThe object is in reach.\n</observation>"
             )},
         ])
-        self.assertEqual(executor_request["messages"][0], {"role": "system", "content": env.instruction})
+        self.assertEqual(executor_request["messages"][0]["role"], "system")
+        self.assertTrue(executor_request["messages"][0]["content"].startswith(env.instruction))
+        self.assertIn("Choose Action: replan", executor_request["messages"][0]["content"])
         self.assertEqual({key: value for key, value in planner_request.items() if key != "messages"},
                          {"model": planner, "temperature": 0.2, "max_tokens": 1536, "reasoning_effort": "none"})
-        executor_options = {key: value for key, value in executor_request.items() if key not in {"messages", "tools"}}
+        executor_options = {key: value for key, value in executor_request.items() if key != "messages"}
         self.assertEqual(executor_options,
                          {"model": executor, "temperature": 0.6, "max_tokens": 768, "reasoning_effort": "none"})
-        self.assertEqual([tool["function"]["name"] for tool in executor_request["tools"]],
-                         ["request_help"])
+        self.assertTrue(executor_request["messages"][1]["content"].endswith("replan\n</available_actions>"))
+        self.assertEqual(trial["replan_mode"], "action")
         self.assertEqual(manifest["status"], "complete")
         self.assertEqual(manifest["models_preflight"], sorted([planner, executor]))
         self.assertEqual(manifest["context_window"], {"max_input_tokens": 10000})

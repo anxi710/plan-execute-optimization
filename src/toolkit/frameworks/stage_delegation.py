@@ -2,22 +2,27 @@
 
 import re
 
+from toolkit.envs.base import BaseEnv
 from toolkit.models.context import ContextRecord, ContextWindow, ContextWindowExceeded
 from toolkit.prompts import extract_plan, render_planner_prompt, render_replanner_prompt
+from toolkit.prompts.templates import REQUEST_HELP_DESCRIPTION, with_replan_action, without_executor_help
 from toolkit.rollout.log import EventLog
 from toolkit.rollout.session import RolloutSession
 
 from .tools import FunctionTool, ToolProtocolError, invoke_tool, require_text
 
 
-STAGE_PROTOCOL = "stage-delegation-v0.4"
+STAGE_PROTOCOL = "stage-delegation-v0.5"
 
 _PLAN_STEP = re.compile(
     r"^[ \t]*(?:(?:step[ \t]*)?\d+[.):][ \t]*|step[ \t]*\d+[ \t]+)",
     re.IGNORECASE | re.MULTILINE,
 )
 _THINK_BLOCK = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
-_KEEP_WITHOUT_OPEN_TAG = re.compile(r"^[ \t]*KEEP\s*(?i:</plan>)\s*\Z", re.MULTILINE)
+_PLAN_TAG = re.compile(r"</?plan>", re.IGNORECASE)
+_KEEP_PLAN = re.compile(r"<plan>\s*KEEP\s*</plan>")
+_KEEP_PLAN_WITH_EXTRA_CLOSE = re.compile(r"<plan>KEEP</plan>\s*</plan>")
+_THOUGHT_LINE = re.compile(r"^Thought:[ \t]*(.*)$", re.MULTILINE)
 _TEXT = {"type": "string", "minLength": 1}
 _EVIDENCE = {"type": "array", "items": _TEXT, "description": "Exact excerpts from supporting observations."}
 _HELP_PARAMETERS = {
@@ -42,23 +47,30 @@ def _user_message(**sections):
     return {"role": "user", "content": content}
 
 
-def _executor_message(actions, *, task=None, observation=None, plan=None):
-    return _user_message(task=task, observation=observation, plan=plan,
-                         available_actions="\n".join(actions or ()))
+def _is_keep_reply(text):
+    outside_thought = [part for part in _THINK_BLOCK.split(text)[::2] if part.strip()]
+    if len(outside_thought) == 1 and _KEEP_PLAN_WITH_EXTRA_CLOSE.fullmatch(outside_thought[0].strip()):
+        return True
+    return (sum(len(_PLAN_TAG.findall(part)) for part in outside_thought) == 2
+            and any(_KEEP_PLAN.search(part) for part in outside_thought))
 
 
 class StageDelegationRun:
     """Keep one Executor session with on-demand plan updates."""
 
     def __init__(self, env, planner, executor, goal, benchmark, workspace_id, executor_limit, planner_limit, save,
-                 context_window):
+                 context_window, replan_mode):
         self.goal = goal
-        self.planner_prompt = render_planner_prompt(benchmark)
-        self.replanner_prompt = render_replanner_prompt(benchmark)
+        self.planning_enabled = planner is not None
+        self.replan_mode = replan_mode if self.planning_enabled else None
+        if self.planning_enabled:
+            self.planner_prompt = render_planner_prompt(benchmark)
+            self.replanner_prompt = render_replanner_prompt(benchmark)
         self.executor_limit = executor_limit
         self.planner_limit = planner_limit
         self.executor_call_limit = 2 * executor_limit + (planner_limit or 0)
         self.stage_id = 0
+        self.stage = {"stage_objective": goal, "completion_condition": "The environment confirms task completion."}
         self.previous_plan = ""
         self.latest_replan_id = None
         self.environment_state = {}
@@ -68,7 +80,9 @@ class StageDelegationRun:
         self.windows = {role: ContextWindow(**(context_window or {})) for role in ("planner", "executor")}
         self.stop_reason = None
         self.record = {
-            "mode": "stage-delegation", "protocol_version": STAGE_PROTOCOL, "workspace_id": workspace_id,
+            "mode": "stage-delegation" if self.planning_enabled else "executor-only",
+            "protocol_version": STAGE_PROTOCOL, "workspace_id": workspace_id,
+            "replan_mode": self.replan_mode,
             "goal": goal, "environment_state": self.environment_state, "events": [], "outcome": None,
             "context_window": {"max_input_tokens": self.windows["executor"].max_input_tokens},
             "budgets": {"executor_limit": executor_limit, "planner_limit": planner_limit,
@@ -81,14 +95,18 @@ class StageDelegationRun:
         self.tools = [
             FunctionTool(
                 "request_help",
-                "Call after local attempts reveal a blocker that needs a high-level plan change. "
-                "Choose concrete actions and search locations yourself using the latest observation and available actions. "
-                "If an object or a later action is absent from the current view, explore or check its prerequisites first. "
-                "Report what you tried, what happened, and which part of the plan is blocked.",
+                REQUEST_HELP_DESCRIPTION,
                 _HELP_PARAMETERS,
                 self._request_help,
             ),
-        ]
+        ] if self.replan_mode == "tool" else []
+
+    def _executor_message(self, actions, *, task=None, observation=None, scoring_rules=None, plan=None):
+        candidates = list(actions or ())
+        if self.replan_mode == "action":
+            candidates.append("replan")
+        return _user_message(task=task, observation=observation, scoring_rules=scoring_rules, plan=plan,
+                             available_actions="\n".join(candidates))
 
     def _remaining(self):
         return self.executor_limit - self.session.state.steps
@@ -185,9 +203,7 @@ class StageDelegationRun:
         text = require_text(response.get("text"), "plan")
         candidate = _THINK_BLOCK.sub("", extract_plan(text))
         first_step = _PLAN_STEP.search(candidate)
-        keep_plan = trigger == "request_help" and first_step is None and (
-            candidate.strip() == "KEEP" or _KEEP_WITHOUT_OPEN_TAG.search(candidate) is not None
-        )
+        keep_plan = trigger == "request_help" and _is_keep_reply(text)
         if keep_plan:
             instruction = self.previous_plan
         else:
@@ -209,9 +225,8 @@ class StageDelegationRun:
             entry["plan_update"] = update
             self.previous_plan = instruction
         if decision == "dispatch":
-            stage = {"stage_objective": self.goal, "completion_condition": "The environment confirms task completion."}
-            self.log.emit("planner_decision", **entry, next_stage_id=self.stage_id + 1, stage=stage)
-            self._start_stage(stage, instruction, selected)
+            self.log.emit("planner_decision", **entry, next_stage_id=self.stage_id + 1, stage=self.stage)
+            self._start_stage(instruction)
             return None
         self.log.emit("planner_decision", **entry)
         if keep_plan:
@@ -219,18 +234,23 @@ class StageDelegationRun:
                     f"\n\n{instruction}")
         return instruction
 
-    def _start_stage(self, stage, instruction, selected):
+    def _start_stage(self, instruction, scoring_rules=None):
         self.stage_id += 1
         current = len(self.observations)
         observation = self._initial_scene() or None
+        system_prompt = self.session.env.instruction
+        if not self.planning_enabled:
+            system_prompt = without_executor_help(system_prompt)
+        elif self.replan_mode == "action":
+            system_prompt = with_replan_action(system_prompt)
         messages = [
-            {"role": "system", "content": self.session.env.instruction},
-            _executor_message(self.session.env.get_available_actions(), task=self.goal,
-                              observation=observation, plan=instruction),
+            {"role": "system", "content": system_prompt},
+            self._executor_message(self.session.env.get_available_actions(), task=self.goal,
+                                   observation=observation, scoring_rules=scoring_rules, plan=instruction),
         ]
         refs = (current,) if observation else ()
         self.executor_context = {0: (ContextRecord(0, "", refs), messages)}
-        self.log.emit("stage_started", stage=stage, state_refs=list(selected),
+        self.log.emit("stage_started", stage=self.stage, state_refs=list(self.environment_state),
                       remaining_environment_steps=self._remaining(), observation_id=current)
 
     def _record_feedback(self, event, feedback, refs=(), *, tool=None):
@@ -242,7 +262,6 @@ class StageDelegationRun:
         else:
             assistant["tool_calls"] = response["tool_calls"]
             feedback = {"role": "tool", "content": feedback, "tool_call_id": tool["id"]}
-            self.latest_replan_id = identifier
         self.executor_context[identifier] = (ContextRecord(identifier, "", tuple(refs)), [assistant, feedback])
 
     async def _call(self, role, render, records=(), protected=(), **options):
@@ -273,9 +292,12 @@ class StageDelegationRun:
         def render(selected):
             return [message for record in selected for message in self.executor_context[record.record_id][1]]
 
-        return await self._call("executor", render, records, protected, tools=[tool.schema for tool in self.tools])
+        options = {"tools": [tool.schema for tool in self.tools]} if self.tools else {}
+        return await self._call("executor", render, records, protected, **options)
 
     async def _act(self, event):
+        if self.replan_mode == "action" and await self._try_replan_action(event):
+            return
         result = await self.session.step(call=event)
         observation = result["observation"]
         refs = ()
@@ -284,20 +306,39 @@ class StageDelegationRun:
             result["observation_id"] = identifier
             self.log.flush()
             refs = (identifier,)
-        feedback = _executor_message(result.get("available_actions"),
-                                     observation=observation.removeprefix("Observation: "))
+        feedback = self._executor_message(result.get("available_actions"),
+                                          observation=observation.removeprefix("Observation: "))
         self._record_feedback(event, feedback, refs)
 
-    async def _request_help(self, event, tool, fields):
+    async def _try_replan_action(self, event):
+        text = event["response"].get("text")
+        if not isinstance(text, str):
+            return False
+        try:
+            action = BaseEnv.parse_action(text)
+        except ValueError:
+            return False
+        if action != "replan":
+            return False
+        thought = _THOUGHT_LINE.search(text)
+        summary = thought[1].strip() if thought else ""
+        await self._request_help(event, None, {"summary": summary or "The Executor did not describe a blocker."},
+                                 summary_provided=bool(summary))
+        return True
+
+    async def _request_help(self, event, tool, fields, *, summary_provided=True):
         report = self._commit_report(fields)
         report_event = self.log.emit("executor_report", report_kind="request_help", model_event_id=event["event_id"],
-                                     **report)
+                                     replan_mode=self.replan_mode, summary_provided=summary_provided,
+                                     environment_steps=self.session.state.steps, **report)
         self.stop_reason = self._termination()
         if self.stop_reason is not None:
             return
         plan = await self._plan("request_help", report, report_event_id=report_event["event_id"])
         if plan is not None:
-            self._record_feedback(event, plan, tool=tool)
+            feedback = plan if tool else self._executor_message(self.session.env.get_available_actions(), plan=plan)
+            self.latest_replan_id = event["event_id"]
+            self._record_feedback(event, feedback, tool=tool)
 
     def _termination(self):
         state = self.session.state
@@ -309,7 +350,7 @@ class StageDelegationRun:
             return "executor_call_budget"
         return None
 
-    async def run(self):
+    async def run(self, initial_plan=None, scoring_rules=None):
         try:
             self.session.reset()
             initial = self.log.emit("initial_observation", observation=self.session.env.initial_observation,
@@ -317,7 +358,10 @@ class StageDelegationRun:
             self._observation(initial)
             self.stop_reason = self._termination()
             if self.stop_reason is None:
-                await self._plan("initial")
+                if self.planning_enabled:
+                    await self._plan("initial")
+                else:
+                    self._start_stage(initial_plan, scoring_rules)
             while self.stop_reason is None:
                 call = await self._executor_call()
                 response = call["response"]
@@ -347,14 +391,24 @@ class StageDelegationRun:
 
 
 async def run_stage_delegation(*, env, planner, executor, goal, benchmark, workspace_id, executor_limit,
-                               save, planner_limit=None, context_window=None):
-    """Run the task with one Planner and one Executor session."""
+                               save, planner_limit=None, context_window=None, replan_mode="action", initial_plan=None,
+                               scoring_rules=None):
+    """Run one Executor session with optional offline guidance in its first user turn."""
     if type(executor_limit) is not int or executor_limit < 1:
         raise ValueError("Environment action limit must be a positive integer")
     if planner_limit is not None and (type(planner_limit) is not int or planner_limit < 1):
         raise ValueError("Configured Planner call limit must be a positive integer")
+    if planner is None and planner_limit is not None:
+        raise ValueError("The unassisted control cannot have a Planner call limit")
+    if initial_plan is not None and (planner is not None or not isinstance(initial_plan, str) or not initial_plan.strip()):
+        raise ValueError("A fixed initial plan requires nonempty text and planner=None")
+    if scoring_rules is not None and (planner is not None or not isinstance(scoring_rules, str) or not scoring_rules.strip()):
+        raise ValueError("Initial scoring rules require nonempty text and planner=None")
+    if planner is not None and replan_mode not in ("action", "tool"):
+        raise ValueError("Replan mode must be 'action' or 'tool'")
     if getattr(env, "max_steps", executor_limit) < executor_limit:
         raise ValueError("Environment limits must permit the requested Executor budget")
     return await StageDelegationRun(
         env, planner, executor, goal, benchmark, workspace_id, executor_limit, planner_limit, save, context_window,
-    ).run()
+        replan_mode,
+    ).run(initial_plan, scoring_rules)

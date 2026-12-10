@@ -81,20 +81,86 @@ def request_text(mock, index):
 
 
 class StageDelegationTests(unittest.IsolatedAsyncioTestCase):
-    async def trial(self, plans, turns, *, executor_limit=8, planner_limit=5, context_window=None, env=None):
+    async def trial(self, plans, turns, *, executor_limit=8, planner_limit=5, context_window=None, env=None,
+                    replan_mode="tool", initial_plan=None, scoring_rules=None):
         if env is None:
             env = Household()
-        planner = AsyncMock(side_effect=plans)
+        planner = AsyncMock(side_effect=plans) if plans is not None else None
         executor = AsyncMock(side_effect=turns)
         snapshots = []
         record = await run_stage_delegation(
             env=env, benchmark="alfworld", planner=planner, executor=executor, goal="Put the object on the shelf.",
             workspace_id="stage-test", executor_limit=executor_limit, planner_limit=planner_limit,
             save=lambda value: snapshots.append(json.loads(json.dumps(value))), context_window=context_window,
+            replan_mode=replan_mode, initial_plan=initial_plan, scoring_rules=scoring_rules,
         )
         self.assertEqual(snapshots[-1], record)
         self.assertEqual(env.resets, 1)
         return record, env, planner, executor
+
+    async def test_fixed_workflow_changes_only_first_user_message_in_executor_only_history(self):
+        turns = [action_reply("inspect box"), action_reply("take object"), action_reply("put object on shelf")]
+        plan = "<workflow>\nStep 1: Find the object.\n"
+        control, _, _, _ = await self.trial(None, turns, planner_limit=None)
+        fixed, _, _, _ = await self.trial(None, turns, planner_limit=None, initial_plan=plan)
+        self.assertEqual(fixed["outcome"], control["outcome"])
+        self.assertEqual(fixed["events"][-1]["attempts"], {"planner": 0, "executor": 3})
+        for plain, guided in zip(events(control, "model_call"), events(fixed, "model_call"), strict=True):
+            messages = guided["messages"]
+            self.assertEqual(messages[1]["role"], "user")
+            self.assertEqual(messages[1]["content"].count(plan), 1)
+            first = messages[1]["content"].replace(f"<plan>\n{plan}\n</plan>\n", "")
+            self.assertEqual([messages[0], {"role": "user", "content": first}, *messages[2:]], plain["messages"])
+            self.assertEqual(guided.get("request_options"), plain.get("request_options"))
+
+    async def test_matched_rules_appear_only_in_the_first_user_turn(self):
+        turns = [action_reply("inspect box"), action_reply("take object"), action_reply("put object on shelf")]
+        rules = "Both arms receive the same scoring rule."
+        plan = "Use the box first."
+        control, *_ = await self.trial(None, turns, planner_limit=None)
+        for workflow in (None, plan):
+            record, *_ = await self.trial(None, turns, planner_limit=None, scoring_rules=rules, initial_plan=workflow)
+            block = f"<scoring_rules>\n{rules}\n</scoring_rules>\n"
+            if workflow:
+                block += f"<plan>\n{workflow}\n</plan>\n"
+            for plain, new in zip(events(control, "model_call"), events(record, "model_call"), strict=True):
+                system, user, *history = plain["messages"]
+                content = user["content"].replace("<available_actions>", block + "<available_actions>", 1)
+                self.assertEqual(new["messages"], [system, {**user, "content": content}, *history])
+                self.assertEqual(new["role"], "executor")
+                self.assertEqual(new.get("request_options"), plain.get("request_options"))
+
+    async def test_executor_only_matches_action_and_scoring_without_planning(self):
+        turns = [reply("Thought: Find the object."), action_reply("take object"), action_reply("put object on shelf")]
+        guided, _, _, _ = await self.trial([initial_plan()], turns, executor_limit=2, planner_limit=None)
+        control, env, _, _ = await self.trial(None, turns, executor_limit=2, planner_limit=None)
+
+        self.assertEqual(control["mode"], "executor-only")
+        self.assertEqual(control["budgets"], guided["budgets"])
+        self.assertEqual(control["outcome"], guided["outcome"])
+        self.assertTrue(control["outcome"]["success"])
+        self.assertEqual(env.actions, ["take object", "put object on shelf"])
+        self.assertEqual(events(control, "model_call", role="planner"), [])
+        self.assertEqual(events(control, "planner_decision"), [])
+        self.assertEqual(events(control, "stop")[0]["attempts"], {"planner": 0, "executor": 3})
+
+        guided_calls = events(guided, "model_call", role="executor")
+        control_calls = events(control, "model_call", role="executor")
+        for assisted, unassisted in zip(guided_calls, control_calls, strict=True):
+            self.assertNotIn("request_options", unassisted)
+            self.assertNotIn("request_help", unassisted["messages"][0]["content"])
+            self.assertEqual(unassisted["messages"][1]["content"], assisted["messages"][1]["content"].replace(
+                "<plan>\nstep 1. Collect the object\nstep 2. Put the object on the shelf\n</plan>\n", "",
+            ))
+            self.assertEqual(unassisted["messages"][2:], assisted["messages"][2:])
+
+    async def test_executor_only_rejects_an_unavailable_help_tool(self):
+        record, env, _, _ = await self.trial(None, [tool_reply("request_help", summary="Blocked.")],
+                                             planner_limit=None)
+        self.assertEqual(record["outcome"]["reason"], "protocol_error")
+        self.assertEqual(events(record, "decision_error")[0]["error"], "unavailable_tool")
+        self.assertEqual(events(record, "stop")[0]["attempts"]["planner"], 0)
+        self.assertEqual(env.actions, [])
 
     async def test_text_action_keeps_assistant_reply_and_environment_observation(self):
         first_action = "Thought: Check the box.\nAction: inspect box"
@@ -217,21 +283,78 @@ class StageDelegationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(retained["instruction"], "step 1. UPDATED_ROUTE")
         self.assertNotIn("plan_update", retained)
 
-    async def test_keep_with_missing_plan_opening_tag_retains_the_plan(self):
-        record, env, _, executor = await self.trial(
-            [initial_plan(), reply("The previous plan is still feasible. No changes are needed.\n\nKEEP\n</plan>")],
-            [tool_reply("request_help", summary="Executing the next action now."),
+    async def test_keep_accepts_one_extra_closing_tag_after_the_literal_plan(self):
+        for text in ("<plan>KEEP</plan>\n</plan>", "<think>Keep the route.</think>\n<plan>KEEP</plan></plan>"):
+            with self.subTest(text=text):
+                record, env, _, _ = await self.trial(
+                    [initial_plan(), reply(text)],
+                    [action_reply("replan"), action_reply("take object"), action_reply("put object on shelf")],
+                    replan_mode="action",
+                )
+                self.assertTrue(record["outcome"]["success"])
+                self.assertEqual(env.actions, ["take object", "put object on shelf"])
+                initial, kept = events(record, "planner_decision")
+                self.assertEqual(kept["plan_action"], "keep")
+                self.assertEqual(kept["instruction"], initial["instruction"])
+                self.assertNotIn("plan_update", kept)
+                self.assertEqual(events(record, "model_call", role="planner")[-1]["response"]["text"], text)
+
+    async def test_keep_rejects_other_malformed_plan_blocks(self):
+        invalid = (
+            "KEEP", "The previous plan works.\nKEEP", "KEEP\n</plan>", "<plan>KEEP",
+            "KEEP\n</plan>\n</plan>", "<PLAN>KEEP</PLAN>", "<plan>KEEP</plan>\n</plan>\n</plan>",
+            "<plan>\nKEEP\n</plan>\n</plan>", "<plan>KEEP</plan>\n</PLAN>",
+            "Notes.\n<plan>KEEP</plan>\n</plan>", "<plan>KEEP</plan> Notes. </plan>",
+            "<plan>KEEP</plan>\n</plan>\nNotes.", "<plan>KEEP</plan><think>Notes.</think></plan>",
+            "<plan>keep</plan>", "<plan>KEEP the previous plan</plan>",
+            "<think><plan>KEEP</plan></think>", "<plan><think>Notes.</think>KEEP</plan>",
+        )
+        for text in invalid:
+            with self.subTest(text=text):
+                record, env, _, _ = await self.trial(
+                    [initial_plan(), reply(text)], [tool_reply("request_help", summary="What next?")],
+                )
+                self.assertEqual(record["outcome"]["reason"], "protocol_error")
+                self.assertEqual(events(record, "decision_error")[0]["error"], "missing_plan")
+                self.assertEqual(len(events(record, "planner_decision")), 1)
+                self.assertEqual(env.actions, [])
+
+    async def test_replan_action_updates_the_same_session_without_dispatch(self):
+        thought = "The box has the object, but I cannot tell which route is open."
+        record, env, planner, executor = await self.trial(
+            [initial_plan(), planner_reply("UPDATED_ROUTE"),
+             reply("The updated plan still applies.</think>\n<plan>\nKEEP\n</plan>")],
+            [action_reply("inspect box"), reply(f"Thought: {thought}\nAction: replan"), action_reply("replan"),
              action_reply("take object"), action_reply("put object on shelf")],
+            replan_mode="action",
         )
         self.assertTrue(record["outcome"]["success"])
-        self.assertEqual(env.actions, ["take object", "put object on shelf"])
-        initial, retained = events(record, "planner_decision")
-        self.assertEqual(retained["plan_action"], "keep")
-        self.assertEqual(retained["instruction"], initial["instruction"])
-        self.assertNotIn("plan_update", retained)
-        tool_message = json.loads(request_text(executor, 1))[-1]
-        self.assertEqual(tool_message["role"], "tool")
-        self.assertTrue(tool_message["content"].endswith("\n\n" + initial["instruction"]))
+        self.assertEqual(record["replan_mode"], "action")
+        self.assertEqual(env.actions, ["inspect box", "take object", "put object on shelf"])
+        self.assertEqual(events(record, "stop")[0]["real_environment_steps"], 3)
+        self.assertEqual(len(events(record, "stage_started")), 1)
+        self.assertTrue(all(not call.kwargs for call in executor.await_args_list))
+        initial, observed, revised, kept, _ = (json.loads(request_text(executor, i)) for i in range(5))
+        self.assertIn("Choose Action: replan", initial[0]["content"])
+        self.assertNotIn("request_help", initial[0]["content"])
+        self.assertTrue(initial[-1]["content"].endswith("look around\nreplan\n</available_actions>"))
+        self.assertTrue(observed[-1]["content"].endswith("take object\nreplan\n</available_actions>"))
+        self.assertEqual(revised[-2], {"role": "assistant", "content": f"Thought: {thought}\nAction: replan"})
+        self.assertEqual(revised[-1], {"role": "user", "content": (
+            "<plan>\nstep 1. UPDATED_ROUTE\n</plan>\n<available_actions>\ntake object\nreplan\n</available_actions>"
+        )})
+        self.assertEqual(kept[-1]["role"], "user")
+        self.assertIn("Keep the current plan.", kept[-1]["content"])
+        self.assertTrue(kept[-1]["content"].endswith("take object\nreplan\n</available_actions>"))
+        report, fallback = events(record, "executor_report")
+        self.assertEqual(report["summary"], thought)
+        self.assertTrue(report["summary_provided"])
+        self.assertFalse(fallback["summary_provided"])
+        self.assertIn("did not describe a blocker", fallback["summary"])
+        self.assertEqual([report["environment_steps"], fallback["environment_steps"]], [1, 1])
+        self.assertEqual(report["evidence_refs"], [1, 2])
+        self.assertIn(f"<help_request>\n{thought}\n</help_request>", planner.await_args_list[1].args[0][-1]["content"])
+        self.assertEqual(events(record, "planner_decision")[-1]["plan_action"], "keep")
 
     async def test_latest_plan_tool_result_survives_context_trimming(self):
         def count_tokens(payload):
@@ -327,17 +450,19 @@ class StageDelegationTests(unittest.IsolatedAsyncioTestCase):
     async def test_invalid_action_does_not_consume_environment_budget(self):
         record, env, planner, executor = await self.trial(
             [initial_plan()],
-            [reply("Thought: I need to inspect the box."), action_reply("take object"),
+            [reply("Thought: I need to inspect the box."), reply("Action: replan\nAction: inspect box"),
+             action_reply("take object"),
              action_reply("put object on shelf")],
-            executor_limit=2,
+            executor_limit=2, replan_mode="action",
         )
         self.assertEqual(env.actions, ["take object", "put object on shelf"])
         self.assertTrue(record["outcome"]["success"])
         planner.assert_awaited_once()
         self.assertIn("Invalid format.", request_text(executor, 1))
-        rejected = events(record, "tool_event")[0]
-        self.assertFalse(rejected["dispatched"])
-        self.assertNotIn("observation_id", rejected)
+        for rejected in events(record, "tool_event")[:2]:
+            self.assertFalse(rejected["dispatched"])
+            self.assertNotIn("observation_id", rejected)
+        self.assertEqual(events(record, "executor_report"), [])
         self.assertEqual(events(record, "stop")[0]["real_environment_steps"], 2)
 
     async def test_rejects_mixed_turns_and_removed_tools_before_dispatch(self):
@@ -358,7 +483,7 @@ class StageDelegationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_missing_or_empty_plan_does_not_dispatch_executor(self):
         for text in ("<think>Only notes.</think>", "<plan>  </plan>", "<plan>step 1. Collect the object",
-                     "<plan>KEEP</plan>"):
+                     "<plan>KEEP</plan>", "<plan>KEEP</plan>\n</plan>"):
             with self.subTest(text=text):
                 record, env, _, executor = await self.trial([reply(text)], [])
                 self.assertEqual(record["outcome"]["reason"], "protocol_error")

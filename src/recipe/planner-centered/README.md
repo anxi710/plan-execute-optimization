@@ -17,7 +17,7 @@ conda run --no-capture-output -n planner-eval \
 
 运行器限制环境步数和 Executor 调用次数。Planner 默认无独立调用上限，显式指定 `--planner-limit` 可以单独设限。Executor 调用上限为环境步数上限的两倍，加上显式设置的 Planner 上限。所有模型调用计入成本，求助和未派发的动作不计环境步数。
 
-v0.4 中，Planner 从 user 消息的 `<task>` 和 `<observation>` 生成整题计划。求助后，Planner 根据题面、求助、按原编号排序的证据和上一次计划决定保留或修订。两种 Planner 调用均先输出 `<think>`，再输出 `<plan>`。初始规划在 `<plan>` 中写编号步骤，重规划可写 `KEEP` 或修订后的完整剩余计划。运行器通过工具结果交回生效计划，Executor 在同一会话选择具体动作。任务由环境原生反馈判定终局。[消息格式](../../toolkit/README.md#统一提示词)
+v0.5 中，Planner 从 user 消息的 `<task>` 和 `<observation>` 生成整题计划。Executor 用 `Action: replan` 求助。Planner 根据题面、求助、按原编号排序的证据和上一次计划返回 `<plan>KEEP</plan>` 或修订后的编号计划。运行器将生效计划交回同一会话。任务由环境原生反馈判定终局。[消息格式](../../toolkit/README.md#统一提示词)
 
 ## 轨迹与报告
 
