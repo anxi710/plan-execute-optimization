@@ -6,6 +6,11 @@ web/test-results/
 __pycache__/
 .impeccable/
 /experiments/alfworld-stage-delegation/runs/
+/data/alfworld/*
+!/data/alfworld/README.md
+/data/sciworld/*
+!/data/sciworld/README.md
+/experiments/sciworld-stage-delegation/v05-initial-plans.csv
 /experiments/sciworld-stage-delegation/runs/
 /object_type_ids.tsv
 /experiments/strategy-sampling/runs/
