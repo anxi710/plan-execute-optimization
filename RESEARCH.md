@@ -1,17 +1,29 @@
 # 研究工作台
 
-更新：2026-12-09 · 阶段：v0.4 协议定稿与小规模推演收尾，提案 v0.7 · [研究网站](http://localhost:5173/)
+更新：2026-12-10 · 阶段：ScienceWorld 七组测试完成，ALFWorld 阶段收尾，v0.5 文本求助已固定，提案 v0.7 · [研究网站](http://localhost:5173/)
 
 ## 当前判断
 
-从真实 Harness 的长程调度中抽出阶段委派。在多个交互 benchmark 上，固定单个 Executor 串行执行，只优化 Planner，检验阶段划分、信息交接和求助后的修订能否提高整题成功率、减少环境步数和规划调用。[当前提案](PROPOSAL.md)
+ScienceWorld 的 211 道题上，用训练和开发示范归纳、在测试前冻结的每类 2–4 条规则，复现了 MPO 相对通用提示的 23/26 题净增。三组共同获评的 206 题里，满分数是仅提示 96、加题型规则 119、加 MPO 122。MPO 比题型规则净多 3 题（+1.46 个百分点，95% 区间 −5.83 至 +8.74）。原 37 道 MPO 独胜只有 18 道也被题型规则做对。新规则还做对旧两组都失败的 25 道。整体成功率接近，逐题解法仍有差别。题型规则组的 211 条均获评。[三组结果与适用范围](experiments/sciworld-stage-delegation/family-rules-v1/results.md) · [65 道分歧的实际规划与动作](experiments/sciworld-stage-delegation/family-rules-v1/residual-cases.md) · [七组核查页](/reviews/scienceworld/analysis.html#family-rules)
 
-研究者已冻结当前可运行的 `stage-delegation-v0.4`，并结束本轮小规模推演。现有协议覆盖初始整题规划、固定 Executor 执行，以及求助后的计划保留或修订。求助后沿用同一会话。原六配置已停用，既有代码与实验记录保留在 Git 历史和实验目录。[定稿协议](experiments/alfworld-stage-delegation/README.md#v04-定稿协议) · [六配置历史实验](experiments/planner-centered-v2/README.md)
+研究者决定结束本轮 ALFWorld 的追加投入。现有结果用于复盘、汇报和复用基线。结论适用于当前固定 Executor、环境接口和预算。后续研究方向仍以提案和独立实验的证据为准。[ALFWorld 阶段实验报告](experiments/alfworld-stage-delegation/phase-report.md) · [11 月 27 日以来的组会更新材料](experiments/progress-since-2026-11-27.md)
+
+ScienceWorld 原四组共 844 条，830 条获原生评分。在 MPO 与无规划共同获评的 207 题上，MPO 多做对 29 题，配对成功率提高 14.01 个百分点（95% 区间 [+7.25, +20.77]）。其中 23 题的净增来自物态变化、导电性、植物生长和温度测量。两种在线 Planner 相对无规划的区间均跨零。98 条接口缺评已补跑，最终 14 条缺评都有截断或缺少编号步骤的实际回复。每题每组只保留一次计分执行。[ScienceWorld 原四组报告](experiments/sciworld-stage-delegation/README.md#v05-四组测试集对照) · [同题原始动作与反例](experiments/sciworld-stage-delegation/README.md#规划文本怎样影响执行)
+
+ALFWorld 原四组中，23 道只说放置干净或冷却物品的题，无规划组成功 6 题，MPO 组成功 20 题。给同一 Executor 相同的判分说明后，仅规则成功 20 题，再加 MPO 成功 21 题。原先只有 MPO 成功的 14 道题，仅给规则也全部成功。本轮唯一的独胜来自第 36 题的物品选择。配对差为 +4.35 个百分点，95% 区间为 [0, +13.04]。这支持判分知识解释原来的主要得分差。加 MPO 后，这 23 题的计分轨迹合计少用 52 步和 31.3% 的 token。全量 134 题中，两组分别成功 122 和 124 题，均无缺评。这套设置仅靠成功率很难区分外部规划的作用。两组都成功的 117 题中，加 MPO 的计分轨迹合计少走 130 步。[得分差异与判分规则](experiments/alfworld-stage-delegation/v05-mpo-gains.md) · [六组结果与成本](experiments/alfworld-stage-delegation/README.md#同一判分规则下的-mpo-对照) · [同题轨迹](/reviews/alfworld-mpo/analysis.html#scoring-rules) · [本地 baseline 数据](data/alfworld/README.md)
+
+原有的 DeepSeek 和 Qwen 文本规划组分别确认成功 107 和 101 题。相对同一无规划组，配对差分别为 −0.75 和 +0.81 个百分点，区间均跨零。Qwen 仍有 11 条解析或截断缺评。在线规划组还改变了求助权限，MPO 的增益有多少来自训练仍待同接口的训练前后对照。[原三组结果](experiments/alfworld-stage-delegation/README.md#最新三组结果)
+
+重规划现接受 `<plan>KEEP</plan>` 后恰好多一个 `</plan>`。五条原格式缺评均已通过补充续跑拿到原生零分，其中三条从第二次卡点继续。#40 用尽 60 次 Executor 请求时只走了 13 个环境步。[KEEP 补充复评](experiments/alfworld-stage-delegation/README.md#keep-格式补充复评)
+
+此前的三组评测固定 DeepSeek 执行，两个规划组均使用 Qwen3.8-27B。无规划、文本动作、原生工具各跑 134 题，分别确认成功 103、99、92 题。配对成功率区间均跨零。工具组开局占位求助更多，文本动作组的 token 用量接近无规划组。[全量轨迹分析](experiments/alfworld-stage-delegation/v05-three-arm-analysis.md)
+
+两个训练决策点的八条后缀均成功，候选间观察到的成功率差值均为零。书桌题收到修订的两条轨迹都立即执行了第一步腾手指令，后来由 Executor 纠正了计划中的持物错误。同状态换回复可以估计该回复对固定 Executor 的增量效用。每份候选只执行两次，成本差的稳定性仍未知。全轮共用 265,570 个已报告 token。[校准结果与逐步对照](experiments/alfworld-stage-delegation/README.md#训练集八条后缀校准) · [规划效用的归因边界](DISCUSSION.md#规划如何影响执行)
 
 <details id="implementation-context">
 <summary>原型入口、历史实现与环境检查</summary>
 
-当前定稿对应 `f41f2b8` 上的工作区改动。工作区已移除六配置专用运行与导出代码。各轮的运行复现仍以相应实验记录的源码和配置为准。[运行入口](src/recipe/planner-centered/README.md#串行阶段委派入口) · [实机记录](experiments/alfworld-stage-delegation/README.md#实机运行)
+v0.4 定稿为 `3dcdd5c`。本轮完整配对评测使用 `0428698` 加工作区改动，运行目录保留实际源码与配置。各历史跑次按各自记录复现。[完整评测入口](src/recipe/stage-delegation/README.md) · [单任务入口](src/recipe/planner-centered/README.md#串行阶段委派入口)
 
 研究者决定新建 [planner-centered-v2](experiments/planner-centered-v2/README.md)，不从旧实验导入成绩。旧实验的原始请求、评分、报告和源码证据保留；当前代码删除旧控制器、旧字段回退、旧轨迹读取、历史评分回填和跨运行融合。重现旧实验须检出其对应源码，不由当前入口续跑。
 
@@ -48,6 +60,22 @@ Recipe 已配置 Magpie 官方原生透传入口，模型名使用上游名称�
 <details id="judgment-context">
 <summary>当前判断的依据与历史方案</summary>
 
+文本 replan 与无规划反转的 22 题中，唯一实际下发修订的是文本组失败的任务 51。文本组独自成功的 12 题中没有改写计划。已回查初始计划、`KEEP`、实际修订消息和后续环境反馈。[反转案例与逐步证据](experiments/alfworld-stage-delegation/README.md#文本-replan-与无规划的胜负反转复核)
+
+其余 7 次下发修订中，两次促使 Executor 采用自己已提出的可行路线。另一次成功靠 Executor 随后自行发现持物限制。四次发生在两组都失败的题，所报告的卡点仍在。[七次修订的逐步证据](experiments/alfworld-stage-delegation/README.md#剩余已下发修订的复核)
+
+全量复核显示，72 道两组初始计划逐字相同的题中，原生工具首轮求助 28 题，文本动作 0 题。两种渠道共下发 32 次替换计划。记录中既有正确动作已经可用而需要确认的例子，也有错误状态判断得以延续的例子。冷却是两种 Planner 条件共同的失效点，21 题确认成功为文本 10、原生 9、无规划 18。[全量报告与事件证据](experiments/alfworld-stage-delegation/v05-three-arm-analysis.md)
+
+在两个型号都下发了初始计划的题上，DeepSeek 比历史 Qwen 更常写入主动冷却和逐件交付。冷却任务上，DeepSeek 文本组与同期直接执行组都完成了 16/21 题。计划内容的改进与相对直接执行的收益可以分开观察。[初始计划与在线修订](experiments/alfworld-stage-delegation/README.md#初始计划与在线修订)
+
+从真实 Harness 的长程调度中抽出阶段委派。在多个交互 benchmark 上，固定单个 Executor 串行执行，只优化 Planner，检验阶段划分、信息交接和求助后的修订能否提高整题成功率、减少环境步数和规划调用。[当前提案](PROPOSAL.md)
+
+研究者已冻结当前可运行的 `stage-delegation-v0.4`，并结束本轮小规模推演。现有协议覆盖初始整题规划、固定 Executor 执行，以及求助后的计划保留或修订。求助后沿用同一会话。原六配置已停用，既有代码与实验记录保留在 Git 历史和实验目录。[定稿协议](experiments/alfworld-stage-delegation/README.md#v04-定稿协议) · [六配置历史实验](experiments/planner-centered-v2/README.md)
+
+完整 ALFWorld 测试中，双方均有评分的 121 题上，带 Planner 成功 94 题，无 Planner 成功 96 题。该轮未观察到明确的成功率提升。带 Planner 组另有 13 条缺评，接口报告的总 token 多 52.3%。结论限于该次 Qwen3.8-27B Planner 与固定 DeepSeek-V4.1-Flash Executor 的单轮对照。[完整结果与限制](experiments/alfworld-stage-delegation/README.md#完整测试结果)
+
+v0.5 复验覆盖两种求助渠道各 134 题。在双方均进入 Executor 的 125 道同题上，文本 `replan` 组 0 题首轮求助，原生工具组 57 题。动作组已报告 token 少 40.4%，配对成功率差为 +3.36 个百分点，区间跨零。原生工具渠道及配套提示是开局占位求助的主要诱因，动作组仍有完成状态误判和后续求助循环。[求助渠道复验结果](experiments/alfworld-stage-delegation/README.md#求助渠道复验结果)
+
 研究者明确了长期架构意图：学习驱动整任务的高层策略，在现有 harness 外增加 Planner 封装，每次派发一个阶段性目标，让固定 Executor 在新的上下文里自主执行。Executor 完成后返回结果，途中可主动求助。Planner 根据回执决定如何回应或调整路线，阶段内无需监控。当前 v0.4 固定为整题计划与同会话反馈。多阶段切换、正式实验和训练的设计仍待确定。[概念澄清与协议问题](DISCUSSION.md#planner-centered-的研究主线与协议边界)
 
 `planner-centered-v2` 的 Qwen Planner／DeepSeek Executor 完整 ALFWorld test 六架构测试（804 条）已于 2026-11-23 15:01:26（北京时间）结束：465 条有有效原生评分，339 条缺评，其中 333 条协议终止、6 条外部故障。配额修复后的恢复按原预算完成，首轮有效评分与协议缺评未重采。最终异常审查页已生成，使用[独立静态入口](http://127.0.0.1:4176/failure-review.html)；大量且不均衡的协议缺评限制架构性能比较。[完整结果与口径](experiments/planner-centered-v2/README.md#完整测试结果与最终异常审查)。该矩阵使用未经专项训练的模型。
@@ -66,12 +94,14 @@ PE-D 的 `Thought` 与原生工具调用可以同时出现；已观察的异常�
 
 ## 最大未知
 
-阶段划分和交接信息能否让固定 Executor 减少返工？它遇到问题主动求助时，Planner 怎样分辨该补充信息还是重开上游阶段？哪些收益能够跨任务、跨 benchmark 复现，并延伸到真实 Harness，仍待验证。[研究讨论](DISCUSSION.md#多环境串行验证与泛化条件)
+在同一初态或求助点，仅换一次 Planner 回复，能否给出比整题成败更有用的训练信号？需要在相同采样预算下检验未见游戏的整题表现。跨会话阶段划分、交接能否减少返工，以及收益能否延伸到其他 benchmark 和真实 Harness，仍是后续问题。[单会话后训练讨论](DISCUSSION.md#单会话协议下的-planner-后训练) · [多环境研究问题](DISCUSSION.md#多环境串行验证与泛化条件)
 
 <details id="unknown-context">
 <summary>尚未确定的设计与证据</summary>
 
 候选是否缺少有价值的战略差异、什么执行证据足以支持低成本评价，以及反馈能否改善 Planner 学习，仍是待验证的问题。
+
+给两组同一份环境判分说明后，23 道题上的额外规划收益只有一道独胜。在更多采样和其他任务中能否重现这点差异与执行成本差，仍待验证。训练的贡献还需在同一基座与首条注入方式下比较训练前后的规划。本项目在线 Planner 在相当预算下能否改善整题结果仍待测量。[得分归因与待验证对照](DISCUSSION.md#强模型是否需要独立-planner)
 
 学习建模还需先讨论：当前 Planner 每次重建输入，保留公开执行历史和选定规划状态，但不完整回送自身的决策历史。单轮请求不排除多轮策略优化，初始／动态规划也不自动要求多个 RL 目标；尚未确定记忆表示、完整轨迹的信用分配及训练接入方式，未实现 RL 训练适配。[代码依据、近邻与待验证风险](DISCUSSION.md#多轮策略上下文重建与初始动态规划)
 
@@ -87,12 +117,20 @@ PE-D 的 `Thought` 与原生工具调用可以同时出现；已观察的异常�
 
 ## 下一步
 
-本轮小规模推演结束。后续任务以已定稿的 v0.4 为实现基线，待研究者明确下一项研究问题与范围。正式比较、训练与资源预算另定。[定稿协议](experiments/alfworld-stage-delegation/README.md#v04-定稿协议)
+后续研究要区分哪些新增信息帮助执行者在当前场景找到并辨认目标，以及哪些题只需按类型给出固定程序。已有证据限于这 24 个已见类型和每题一次执行。[训练与开发集规则对照](experiments/sciworld-stage-delegation/family-rules-v1/results.md)
 
-实跑已观察到自然求助、修订后续跑以及 10 次生效的 `KEEP`。仍出现未行动便求助、输出格式缺评和 ScienceWorld 开销集中在长输入等现象。斜面题的 `KEEP` 缺开标签修复只用留档回复离线核验。这些开发题观察用于界定协议证据，策略表现与学习收益仍待验证。[最新四题实跑](experiments/alfworld-stage-delegation/README.md#求助边界与-keep-四题复验) · [判断与限制](DISCUSSION.md#v04-定稿与推演收尾)
+用阶段实验报告和 11 月 27 日以来的进展摘要更新组会汇报。ALFWorld 的六组输入、终局、成本和轨迹按游戏编号留存。八条训练集后缀的同状态对照作为评测接口校准保留。[汇报更新材料](experiments/progress-since-2026-11-27.md) · [配对数据](data/alfworld/README.md) · [八条后缀逐步对照](experiments/alfworld-stage-delegation/v05-train-suffix-calibration.md)
 
 <details id="experiment-context">
 <summary>实验设置与历史证据</summary>
+
+完整 ALFWorld `valid_unseen` 配对评测已复核 268 条终局轨迹。13 条缺评中，有 3 条是重规划明确给出 `KEEP` 后被拒收。10 条带 Planner 独自成功的轨迹没有生效的计划修订。缺评原文与正反案例已整理，待研究者审核。[完整评测结果与逐条证据](experiments/alfworld-stage-delegation/README.md#完整测试结果)
+
+v0.5 求助渠道复验结束，两组均按严格 `<plan>KEEP</plan>` 规则完成 134 条。保留实际发出的求助、Planner 回复和执行轨迹，供研究者核查开局行为与任务完成判断的区别。[求助渠道复验协议与结果](experiments/alfworld-stage-delegation/README.md#v05-求助渠道复验)
+
+已记录工具能正确接收却在开局发出占位求助的现象。研究者批准重跑无规划组的 134 题，再与 v0.5 的两种求助渠道逐题比较，交付分析页与对话气泡轨迹页。[三组横向对照](experiments/alfworld-stage-delegation/README.md#三组横向对照)
+
+实跑已观察到自然求助、修订后续跑以及 10 次生效的 `KEEP`。仍出现未行动便求助、输出格式缺评和 ScienceWorld 开销集中在长输入等现象。斜面题的 `KEEP` 缺开标签修复只用留档回复离线核验。这些开发题观察用于界定协议证据，策略表现与学习收益仍待验证。[最新四题实跑](experiments/alfworld-stage-delegation/README.md#求助边界与-keep-四题复验) · [判断与限制](DISCUSSION.md#v04-定稿与推演收尾)
 
 阶段委派各轮的任务、实际提示词、预算、结果与源码见 [ALFWorld 与 ScienceWorld 实机记录](experiments/alfworld-stage-delegation/README.md#实机运行)。早期导电题第 12 步原生失败且未触发求助，单次结果仍可从[原始验收记录](experiments/sciworld-stage-delegation/README.md#v04-实机验收)回查。
 
@@ -170,6 +208,8 @@ API 内置推理开关、显式思考文本和框架状态判断分开定义；�
 
 | 事项 | 状态与依据 |
 |---|---|
+| ALFWorld 阶段收尾 | 2026-12-09，研究者决定停止追加本轮 ALFWorld 评测与训练投入。现有六组、历史结果及训练集后缀校准保留用于汇报和复用。[阶段实验报告](experiments/alfworld-stage-delegation/phase-report.md) |
+| v0.5 后训练接口 | 2026-12-09，研究者确认固定文本 `Action: replan`，授权在训练集做八条后缀校准。该轮已结束，范围止于执行校准。[协议与结果](experiments/alfworld-stage-delegation/README.md#训练集八条后缀校准) |
 | 串行阶段委派 v0.4 定稿 | 2026-12-09，研究者确认将当前可运行协议定稿，并结束小规模推演。定稿实现与协议记录固定在 `3dcdd5c`。正式比较与训练另定。[定稿与证据](experiments/alfworld-stage-delegation/README.md#v04-定稿协议) |
 | 串行阶段委派 v0.3 草案 | 2026-12-07，先按指示提交既有改动至 `593ad0b`，再用两道 ALFWorld 开发题推演。v0.2 按反馈缩短。v0.3 脱离具体任务，另存环境状态记录。按研究者指示，以该版本完成 [ScienceWorld 导电性推演](experiments/sciworld-stage-delegation/README.md)。[草案](experiments/alfworld-stage-delegation/README.md#待审协议)保留当时的多阶段设想。 |
 | v0.3 原型与实机验证 | 2026-12-07，研究者授权实现串行委派框架并接入真实 Planner，以便审核协议提示词。[实机轨迹与输入](experiments/alfworld-stage-delegation/README.md#实机运行)已在本地生成。持久 Conda 环境为 `planner-eval`，从 [Toolkit 配置](src/toolkit/README.md#alfworld-与-scienceworld) 可重建。当时原型见 `f3647ae`。 |

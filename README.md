@@ -28,6 +28,10 @@ flowchart LR
 
 可用[项目 Docker 工作区](src/toolkit/README.md#环境与数据)运行 Python 实验和研究网站；仓库与产物留在宿主机。也可继续使用本机 Conda 和 Node.js。
 
+复用 ALFWorld baseline 时，可按同一题号读取 134 个未见游戏、MPO 规划和逐组评分。清洗、冷却判分规则对照沿用相同游戏，并单列 23 道只描述目标状态的题。[本地配对数据](data/alfworld/README.md)
+
+ScienceWorld 核查页覆盖 MPO 测试清单的 211 个 variation，七组共 1,477 条结果。可以比较固定 Executor 收到通用提示、按类型查表的规则或逐题 MPO 规划时的表现，并排核对每题的原生得分、实际指令、动作和环境反馈。[七组核查页](/reviews/scienceworld/analysis.html#family-rules) · [逐题轨迹](/reviews/scienceworld/trajectories.html) · [本地数据](data/sciworld/README.md) · [题型规则实验报告](experiments/sciworld-stage-delegation/family-rules-v1/results.md)
+
 研究网站的维护范围仅包括 PC 端浏览器。
 
 网站采用“看现状 → 阅读提案 → 查阅历史”的阅读入口：总览展示判断、未知、下一步与提案审核状态；当前提案和配套调研独立阅读；旧题卡、编号对照与证据作为历史材料保留。
@@ -42,6 +46,8 @@ npm --prefix web run dev
 ```
 
 浏览 [http://localhost:5173/](http://localhost:5173/)。
+
+实验分析和逐题轨迹与研究网站共用一个服务。开发模式和本地预览都从工作区读取已导出的页面和轨迹。[网页导出说明](src/recipe/stage-delegation/README.md#生成三组审阅网页)
 
 <details>
 <summary>文档的读者与写法</summary>
