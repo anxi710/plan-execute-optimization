@@ -1,0 +1,113 @@
+{
+  "by_task_type": {
+    "task-1-boil": [
+      "Focus on the named substance and put it in a metal pot.",
+      "Heat the pot on an active stove and use the foundry furnace if the stove is too cool.",
+      "Check the substance until it becomes gas or reaches the alternative endpoint allowed by the task."
+    ],
+    "task-1-change-the-state-of-matter-of": [
+      "Focus on the named substance and check its starting state.",
+      "Put the sample in a metal pot, then heat the solid or cool the liquid until its state changes."
+    ],
+    "task-1-freeze": [
+      "Focus on the named substance and collect it in a metal pot.",
+      "If it starts solid, heat it until liquid first.",
+      "Place the pot in a freezer and wait, checking for solidification."
+    ],
+    "task-1-melt": [
+      "Focus on the named substance and collect it in a metal pot.",
+      "If it starts liquid, freeze it first.",
+      "Heat the pot until the solid turns liquid, using a hotter source if needed."
+    ],
+    "task-10-measure-melting-point-(known-substance)": [
+      "Pick up and focus on the thermometer, then focus on the named sample.",
+      "Heat a solid or cool a liquid, checking its state and temperature together around the transition.",
+      "Compare the transition temperature with the task threshold and focus on the corresponding box."
+    ],
+    "task-10-use-thermometer": [
+      "Pick up and focus on the thermometer, then focus on the sample in the specified room.",
+      "Use the thermometer on the sample and compare the reading with the threshold.",
+      "Move the sample into the box assigned to that outcome."
+    ],
+    "task-2-power-component": [
+      "Focus on the requested component.",
+      "Run two wires between the battery and component, connecting each anode to the other device's cathode.",
+      "Wait and check that the component is powered."
+    ],
+    "task-2-power-component-(renewable-vs-nonrenewable-energy)": [
+      "Focus on the requested component and select a source of the specified energy class.",
+      "Take a wind or solar circuit outdoors, or switch on a generator that requires activation.",
+      "Use two wires to connect each anode to the other device's cathode, then check for power."
+    ],
+    "task-2a-test-conductivity": [
+      "Find and focus on the named sample.",
+      "Wire the battery, indicator and sample in one series loop using both terminals of each.",
+      "Wait and inspect the indicator, then box the sample as conductive if powered or nonconductive if unpowered."
+    ],
+    "task-2a-test-conductivity-of-unknown-substances": [
+      "Find and focus on the named sample.",
+      "Wire the battery, indicator and sample in one series loop using both terminals of each.",
+      "Wait and inspect the indicator, then box the sample as conductive if powered or nonconductive if unpowered."
+    ],
+    "task-3-find-animal": [
+      "Look outside for an animal and focus on one you can carry.",
+      "Pick up that animal and move it into the specified box in the named room."
+    ],
+    "task-3-find-living-thing": [
+      "Look outside for a living organism you can carry and focus on it.",
+      "Pick up the same organism and move it into the specified box in the named room."
+    ],
+    "task-3-find-non-living-thing": [
+      "Locate the requested box and focus on a nearby nonliving object you can move.",
+      "Move that same object into the box."
+    ],
+    "task-3-find-plant": [
+      "Find a potted plant in the greenhouse and focus on the plant.",
+      "Carry its whole pot to the specified room and move the pot into the named box."
+    ],
+    "task-4-grow-fruit": [
+      "Plant several seeds of the requested species in separate pots with soil in the greenhouse.",
+      "Water each pot and check growth between waits, watering again as needed.",
+      "When the plants flower, close the greenhouse exits and open the beehive for cross-pollination.",
+      "Wait for fruit and focus on the requested fruit."
+    ],
+    "task-4-grow-plant": [
+      "Bring the requested seeds to the greenhouse and plant one in a pot with soil.",
+      "Focus on the seed and water the pot.",
+      "Wait and check its stage, watering again until the plant reaches reproduction."
+    ],
+    "task-5-chemistry-mix": [
+      "Read the recipe at the indicated location and gather the listed ingredients.",
+      "Combine them in one container, mix the container, then focus on the requested product."
+    ],
+    "task-5-chemistry-mix-paint-(secondary-color)": [
+      "In the art studio, pour the two primary paints needed for the target color into one vessel.",
+      "Mix the vessel, inspect its contents and focus on the resulting paint."
+    ],
+    "task-5-chemistry-mix-paint-(tertiary-color)": [
+      "In the art studio, mix two primary paints to make the required secondary color.",
+      "Focus on the secondary paint before adding more paint.",
+      "Add the primary paint needed for the requested tertiary color, mix again and focus on the new paint."
+    ],
+    "task-6-lifespan-(longest-lived)": [
+      "Find the animals outside and compare the typical lifespans of their species.",
+      "Focus on the animal whose species lives longest."
+    ],
+    "task-6-lifespan-(longest-lived-then-shortest-lived)": [
+      "Find the animals outside and compare the typical lifespans of their species.",
+      "Focus first on the longest-lived species, then on the shortest-lived species."
+    ],
+    "task-6-lifespan-(shortest-lived)": [
+      "Find the animals outside and compare the typical lifespans of their species.",
+      "Focus on the animal whose species has the shortest lifespan."
+    ],
+    "task-7-identify-life-stages-1": [
+      "Find the named animal outside and focus on its earliest life stage.",
+      "Wait and look for each new stage, focusing on them in order until the requested sequence is complete."
+    ],
+    "task-7-identify-life-stages-2": [
+      "Inspect the named plants outside and identify their stage labels.",
+      "Focus in order on seed, seedling, adult and reproducing plant, using different pots when needed."
+    ]
+  }
+}

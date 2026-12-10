@@ -1,0 +1,475 @@
+[
+  {
+    "task": "18_27",
+    "condition": "deepseek-text",
+    "edit_before_event": 14,
+    "operation": "replace",
+    "focus_action": "focus on paint in cup containing violet paint",
+    "prefix_steps": 4,
+    "pairs": [
+      {
+        "changed_first": false,
+        "matched_before_change": {
+          "initial": false,
+          "feedback_and_scores": true,
+          "world": false,
+          "menu": false
+        },
+        "original": [
+          {
+            "action": "pour cup containing red paint in art studio into cup containing nothing",
+            "observation": "You pour the contents of the wood cup into the glass cup.",
+            "score": 20
+          },
+          {
+            "action": "pour blue paint in wood cup into cup containing red paint in table",
+            "observation": "You pour the blue paint into the glass cup.",
+            "score": 30
+          },
+          {
+            "action": "look at cup containing blue paint and red paint",
+            "observation": "a glass cup (containing blue paint, red paint)",
+            "score": 30
+          },
+          {
+            "action": "mix cup containing blue paint and red paint",
+            "observation": "Red and blue paint mix to produce violet paint.",
+            "score": 40
+          },
+          {
+            "action": "focus on cup containing violet paint",
+            "observation": "You focus on the glass cup.",
+            "score": -100
+          }
+        ],
+        "edited": [
+          {
+            "action": "pour cup containing red paint in art studio into cup containing nothing",
+            "observation": "You pour the contents of the wood cup into the glass cup.",
+            "score": 20
+          },
+          {
+            "action": "pour blue paint in wood cup into cup containing red paint in table",
+            "observation": "You pour the blue paint into the glass cup.",
+            "score": 30
+          },
+          {
+            "action": "look at cup containing blue paint and red paint",
+            "observation": "a glass cup (containing blue paint, red paint)",
+            "score": 30
+          },
+          {
+            "action": "mix cup containing blue paint and red paint",
+            "observation": "Red and blue paint mix to produce violet paint.",
+            "score": 40
+          },
+          {
+            "action": "focus on paint in cup containing violet paint",
+            "observation": "You focus on the violet paint.",
+            "score": 100
+          }
+        ]
+      },
+      {
+        "changed_first": true,
+        "matched_before_change": {
+          "initial": false,
+          "feedback_and_scores": true,
+          "world": false,
+          "menu": false
+        },
+        "original": [
+          {
+            "action": "pour cup containing red paint in art studio into cup containing nothing",
+            "observation": "You pour the contents of the wood cup into the glass cup.",
+            "score": 20
+          },
+          {
+            "action": "pour blue paint in wood cup into cup containing red paint in table",
+            "observation": "You pour the blue paint into the glass cup.",
+            "score": 30
+          },
+          {
+            "action": "look at cup containing blue paint and red paint",
+            "observation": "a glass cup (containing blue paint, red paint)",
+            "score": 30
+          },
+          {
+            "action": "mix cup containing blue paint and red paint",
+            "observation": "Red and blue paint mix to produce violet paint.",
+            "score": 40
+          },
+          {
+            "action": "focus on cup containing violet paint",
+            "observation": "You focus on the glass cup.",
+            "score": -100
+          }
+        ],
+        "edited": [
+          {
+            "action": "pour cup containing red paint in art studio into cup containing nothing",
+            "observation": "You pour the contents of the wood cup into the glass cup.",
+            "score": 20
+          },
+          {
+            "action": "pour blue paint in wood cup into cup containing red paint in table",
+            "observation": "You pour the blue paint into the glass cup.",
+            "score": 30
+          },
+          {
+            "action": "look at cup containing blue paint and red paint",
+            "observation": "a glass cup (containing blue paint, red paint)",
+            "score": 30
+          },
+          {
+            "action": "mix cup containing blue paint and red paint",
+            "observation": "Red and blue paint mix to produce violet paint.",
+            "score": 40
+          },
+          {
+            "action": "focus on paint in cup containing violet paint",
+            "observation": "You focus on the violet paint.",
+            "score": 100
+          }
+        ]
+      },
+      {
+        "changed_first": false,
+        "matched_before_change": {
+          "initial": false,
+          "feedback_and_scores": true,
+          "world": false,
+          "menu": false
+        },
+        "original": [
+          {
+            "action": "pour cup containing red paint in art studio into cup containing nothing",
+            "observation": "You pour the contents of the wood cup into the glass cup.",
+            "score": 20
+          },
+          {
+            "action": "pour blue paint in wood cup into cup containing red paint in table",
+            "observation": "You pour the blue paint into the glass cup.",
+            "score": 30
+          },
+          {
+            "action": "look at cup containing blue paint and red paint",
+            "observation": "a glass cup (containing blue paint, red paint)",
+            "score": 30
+          },
+          {
+            "action": "mix cup containing blue paint and red paint",
+            "observation": "Red and blue paint mix to produce violet paint.",
+            "score": 40
+          },
+          {
+            "action": "focus on cup containing violet paint",
+            "observation": "You focus on the glass cup.",
+            "score": -100
+          }
+        ],
+        "edited": [
+          {
+            "action": "pour cup containing red paint in art studio into cup containing nothing",
+            "observation": "You pour the contents of the wood cup into the glass cup.",
+            "score": 20
+          },
+          {
+            "action": "pour blue paint in wood cup into cup containing red paint in table",
+            "observation": "You pour the blue paint into the glass cup.",
+            "score": 30
+          },
+          {
+            "action": "look at cup containing blue paint and red paint",
+            "observation": "a glass cup (containing blue paint, red paint)",
+            "score": 30
+          },
+          {
+            "action": "mix cup containing blue paint and red paint",
+            "observation": "Red and blue paint mix to produce violet paint.",
+            "score": 40
+          },
+          {
+            "action": "focus on paint in cup containing violet paint",
+            "observation": "You focus on the violet paint.",
+            "score": 100
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "task": "19_32",
+    "condition": "qwen-text",
+    "edit_before_event": 12,
+    "operation": "insert",
+    "focus_action": "focus on paint in bowl",
+    "prefix_steps": 3,
+    "pairs": [
+      {
+        "changed_first": false,
+        "matched_before_change": {
+          "initial": false,
+          "feedback_and_scores": true,
+          "world": false,
+          "menu": false
+        },
+        "original": [
+          {
+            "action": "pour blue paint in wood cup containing blue paint into bowl",
+            "observation": "You pour the blue paint into the bowl.",
+            "score": 13
+          },
+          {
+            "action": "pour cup containing red paint in art studio into bowl",
+            "observation": "You pour the contents of the wood cup into the bowl.",
+            "score": 17
+          },
+          {
+            "action": "mix bowl",
+            "observation": "Red and blue paint mix to produce violet paint.",
+            "score": 27
+          },
+          {
+            "action": "pour blue paint in wood cup into bowl",
+            "observation": "No known action matches that input.",
+            "score": 27
+          },
+          {
+            "action": "pour blue paint in tin cup into bowl",
+            "observation": "You pour the blue paint into the bowl.",
+            "score": 30
+          },
+          {
+            "action": "mix bowl",
+            "observation": "Blue and violet paint mix to produce blue-violet paint.",
+            "score": 33
+          },
+          {
+            "action": "focus on blue-violet paint",
+            "observation": "You focus on the blue-violet paint.",
+            "score": -100
+          }
+        ],
+        "edited": [
+          {
+            "action": "pour blue paint in wood cup containing blue paint into bowl",
+            "observation": "You pour the blue paint into the bowl.",
+            "score": 13
+          },
+          {
+            "action": "pour cup containing red paint in art studio into bowl",
+            "observation": "You pour the contents of the wood cup into the bowl.",
+            "score": 17
+          },
+          {
+            "action": "mix bowl",
+            "observation": "Red and blue paint mix to produce violet paint.",
+            "score": 27
+          },
+          {
+            "action": "focus on paint in bowl",
+            "observation": "You focus on the violet paint.",
+            "score": 77
+          },
+          {
+            "action": "pour blue paint in wood cup into bowl",
+            "observation": "No known action matches that input.",
+            "score": 77
+          },
+          {
+            "action": "pour blue paint in tin cup into bowl",
+            "observation": "You pour the blue paint into the bowl.",
+            "score": 80
+          },
+          {
+            "action": "mix bowl",
+            "observation": "Blue and violet paint mix to produce blue-violet paint.",
+            "score": 83
+          },
+          {
+            "action": "focus on blue-violet paint",
+            "observation": "You focus on the blue-violet paint.",
+            "score": 100
+          }
+        ]
+      },
+      {
+        "changed_first": true,
+        "matched_before_change": {
+          "initial": false,
+          "feedback_and_scores": true,
+          "world": false,
+          "menu": false
+        },
+        "original": [
+          {
+            "action": "pour blue paint in wood cup containing blue paint into bowl",
+            "observation": "You pour the blue paint into the bowl.",
+            "score": 13
+          },
+          {
+            "action": "pour cup containing red paint in art studio into bowl",
+            "observation": "You pour the contents of the wood cup into the bowl.",
+            "score": 17
+          },
+          {
+            "action": "mix bowl",
+            "observation": "Red and blue paint mix to produce violet paint.",
+            "score": 27
+          },
+          {
+            "action": "pour blue paint in wood cup into bowl",
+            "observation": "No known action matches that input.",
+            "score": 27
+          },
+          {
+            "action": "pour blue paint in tin cup into bowl",
+            "observation": "You pour the blue paint into the bowl.",
+            "score": 30
+          },
+          {
+            "action": "mix bowl",
+            "observation": "Blue and violet paint mix to produce blue-violet paint.",
+            "score": 33
+          },
+          {
+            "action": "focus on blue-violet paint",
+            "observation": "You focus on the blue-violet paint.",
+            "score": -100
+          }
+        ],
+        "edited": [
+          {
+            "action": "pour blue paint in wood cup containing blue paint into bowl",
+            "observation": "You pour the blue paint into the bowl.",
+            "score": 13
+          },
+          {
+            "action": "pour cup containing red paint in art studio into bowl",
+            "observation": "You pour the contents of the wood cup into the bowl.",
+            "score": 17
+          },
+          {
+            "action": "mix bowl",
+            "observation": "Red and blue paint mix to produce violet paint.",
+            "score": 27
+          },
+          {
+            "action": "focus on paint in bowl",
+            "observation": "You focus on the violet paint.",
+            "score": 77
+          },
+          {
+            "action": "pour blue paint in wood cup into bowl",
+            "observation": "No known action matches that input.",
+            "score": 77
+          },
+          {
+            "action": "pour blue paint in tin cup into bowl",
+            "observation": "You pour the blue paint into the bowl.",
+            "score": 80
+          },
+          {
+            "action": "mix bowl",
+            "observation": "Blue and violet paint mix to produce blue-violet paint.",
+            "score": 83
+          },
+          {
+            "action": "focus on blue-violet paint",
+            "observation": "You focus on the blue-violet paint.",
+            "score": 100
+          }
+        ]
+      },
+      {
+        "changed_first": false,
+        "matched_before_change": {
+          "initial": false,
+          "feedback_and_scores": true,
+          "world": false,
+          "menu": false
+        },
+        "original": [
+          {
+            "action": "pour blue paint in wood cup containing blue paint into bowl",
+            "observation": "You pour the blue paint into the bowl.",
+            "score": 13
+          },
+          {
+            "action": "pour cup containing red paint in art studio into bowl",
+            "observation": "You pour the contents of the wood cup into the bowl.",
+            "score": 17
+          },
+          {
+            "action": "mix bowl",
+            "observation": "Red and blue paint mix to produce violet paint.",
+            "score": 27
+          },
+          {
+            "action": "pour blue paint in wood cup into bowl",
+            "observation": "No known action matches that input.",
+            "score": 27
+          },
+          {
+            "action": "pour blue paint in tin cup into bowl",
+            "observation": "You pour the blue paint into the bowl.",
+            "score": 30
+          },
+          {
+            "action": "mix bowl",
+            "observation": "Blue and violet paint mix to produce blue-violet paint.",
+            "score": 33
+          },
+          {
+            "action": "focus on blue-violet paint",
+            "observation": "You focus on the blue-violet paint.",
+            "score": -100
+          }
+        ],
+        "edited": [
+          {
+            "action": "pour blue paint in wood cup containing blue paint into bowl",
+            "observation": "You pour the blue paint into the bowl.",
+            "score": 13
+          },
+          {
+            "action": "pour cup containing red paint in art studio into bowl",
+            "observation": "You pour the contents of the wood cup into the bowl.",
+            "score": 17
+          },
+          {
+            "action": "mix bowl",
+            "observation": "Red and blue paint mix to produce violet paint.",
+            "score": 27
+          },
+          {
+            "action": "focus on paint in bowl",
+            "observation": "You focus on the violet paint.",
+            "score": 77
+          },
+          {
+            "action": "pour blue paint in wood cup into bowl",
+            "observation": "No known action matches that input.",
+            "score": 77
+          },
+          {
+            "action": "pour blue paint in tin cup into bowl",
+            "observation": "You pour the blue paint into the bowl.",
+            "score": 80
+          },
+          {
+            "action": "mix bowl",
+            "observation": "Blue and violet paint mix to produce blue-violet paint.",
+            "score": 83
+          },
+          {
+            "action": "focus on blue-violet paint",
+            "observation": "You focus on the blue-violet paint.",
+            "score": 100
+          }
+        ]
+      }
+    ]
+  }
+]
