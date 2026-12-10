@@ -109,7 +109,7 @@ describe('repository content', () => {
   it('keeps archived topics accessible without treating them as current candidates', () => {
     expect(parseQuestionGroups(research.details)).toEqual([]);
     expect(research.details.find((item) => item.id === 'current-proposal')?.markdown).toContain('PROPOSAL.md');
-    expect(research.stage).toBe('阶段委派的多环境实验设计，提案 v0.7');
+    expect(getDocument('RESEARCH')?.markdown).toContain(`阶段：${research.stage}`);
     expect(getDocument('SERIAL_PLANNER_DRAFT')?.path).toBe('archive/SERIAL_PLANNER_DRAFT.md');
     expect(research.details.find((item) => item.id === 'decisions')?.markdown).toContain('列为通过审核');
     expect(getDocument('PROPOSAL')?.markdown).toContain('[研究者审核记录](RESEARCH.md#decisions)');
