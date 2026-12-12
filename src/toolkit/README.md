@@ -1,12 +1,18 @@
 # Planner Experiment Toolkit
 
-`src/toolkit/` 是 Planner 实验的基础库。`src/recipe/` 保存可运行的实验方案，`experiments/` 保存结果和证据。这个分工参考 veRL 的基础库与 recipe。[veRL recipe 说明](https://github.com/verl-project/verl-recipe)
+本库提供模型、环境、提示词、规划、执行和轨迹组件。可运行方案在 `src/recipe/`，结果与证据在 [`experiments/`](../../experiments/README.md)。[环境准备](#环境与数据) · [离线测试](#使用与检查) · [组件索引](#当前实现)
 
 ## 基础库与 Recipe
 
-基础库提供模型、环境、提示词、运行框架、任务加载和轨迹等可复用组件。Recipe 使用 toolkit 中已有的对应组件，包括提示词与解析逻辑。替换或自行实现已有组件须取得研究者明确授权。依赖方向由 recipe 指向 toolkit。每份 recipe 负责装配组件、编排实验流程，并记录选用的模型、提示词、benchmark、对照条件和预算。Python 环境由调用方提供。
+依赖从 Recipe 指向 Toolkit，分工参考 [veRL recipe](https://github.com/verl-project/verl-recipe)。Recipe 复用已有组件，包括提示词和解析逻辑。替换或自行实现已有组件须获研究者明确授权。调用方提供 Python 环境。每个方案固定模型、提示词、任务、对照、预算、重复次数与分析方式。
 
-[v0.5 执行协议](frameworks/stage_delegation.py)复用 `RolloutSession`、`EventLog` 和 `ContextWindow`。Planner 先给整题计划，Executor 用文本 `Action: <command>` 执行。默认通过 `Action: replan` 求助，生效的计划回到同一会话。求助渠道对照也支持原生 `request_help` 工具。运行器在求助期间保留环境和预算。[单任务实机入口](../recipe/planner-centered/README.md#串行阶段委派入口) · [求助渠道复验](../recipe/stage-delegation/README.md#求助渠道复验)
+| 需要做什么 | 入口与适用范围 |
+| --- | --- |
+| 核对一个开发任务 | [单题运行与导出](../recipe/planner-centered/README.md)。保留实际消息和原生结果。 |
+| 比较求助、规则或规划 | [测试集对照](../recipe/stage-delegation/README.md)。先看[离线核查与网页导出](../recipe/stage-delegation/README.md#离线核查与网页导出)。 |
+| 同一初态采样不同路线 | [战略采样](../recipe/strategy-sampling/README.md)。按已生成的路线设置后续请求，固定 Executor 检查实际行为。 |
+
+[v0.5 执行协议](frameworks/stage_delegation.py)复用 `RolloutSession`、`EventLog` 和 `ContextWindow`。Planner 先给整题计划，Executor 用文本 `Action: <command>` 执行。默认通过 `Action: replan` 求助，生效的计划回到同一会话。求助渠道对照也支持原生 `request_help` 工具。运行器在求助期间保留环境和预算。[求助渠道复验](../recipe/stage-delegation/README.md#求助渠道复验)
 
 ## 统一提示词
 
@@ -88,9 +94,10 @@ await session.run(after_step=controller)
 
 ## 组合运行
 
-基础库默认值在 [`src/toolkit/config.yaml`](config.yaml)，包括 Planner 与 Executor 的 `api_base`、`api_key`。调用方可显式传参，或调用 `resolve_config()` 派生一份配置，不改写公共文件。Recipe 在 YAML 中覆盖本轮的连接和模型设置；客户端统一把 `api_base` 传给 SDK 的 `base_url`，不区分服务商或本机网关。`api_key` 为空时，Recipe 从通用环境变量 `OPENAI_API_KEY` 读取；受跟踪的配置不填写真实密钥，实际 key 不写入运行记录。实验方案的参数由各 Recipe 自己管理。[阶段委派入口](../recipe/planner-centered/README.md#串行阶段委派入口) · [战略采样配置](../recipe/strategy-sampling/config.yaml)
+[默认配置](config.yaml)由 `resolve_config()` 合并方案覆盖项，公共文件保持不变。客户端将 `api_base` 传入 SDK 的 `base_url`。按入口配置连接，真实密钥留在环境变量或未跟踪的本地文件，运行记录不保存密钥。
 
-模型内置推理的配置统一为 `thinking` 和 `reasoning_effort`。前者生成 `extra_body.thinking.type`，后者发送为同名请求字段；`null` 均表示省略，不能据此断言推理已关闭。具体开关、取值和默认行为依目标接口及模型能力确定，不通过服务商名称推断。[同济接口](https://agi.tongji.edu.cn/docs/reasoning)用 `reasoning_effort: none` 关闭；[DeepSeek 原生接口](https://api-docs.deepseek.com/guides/thinking_mode/)支持 `thinking.type: disabled`。这些参数不控制提示词中的显式思考文本。
+- [单题](../recipe/planner-centered/README.md#串行阶段委派入口)和[测试集阶段委派](../recipe/stage-delegation/README.md#运行前的共同设置)读取进程环境或仓库 `.env` 中的 `TONGJI_API_BASE`、`TONGJI_API_KEY`。
+- [战略采样](../recipe/strategy-sampling/config.yaml)按角色设置连接。`api_key` 为空时读 `OPENAI_API_KEY`。
 
 - `tasks.rows.load_task_rows()` 可选择 canonical 任务并绑定计划文件。`tasks.alfworld.prepare_gamefile_map()` 从本地环境生成映射。并发执行时，每条 ALFWorld 轨迹用已确认的游戏文件重新初始化。
 - `toolkit.planning.generation.generate_plans()` 接收任务行或任务 JSONL，用指定 benchmark 的统一模板为每个任务生成一份计划。输出记录回复、用量和实际设置，续跑时跳过已经保存且通过校验的任务。
@@ -144,7 +151,7 @@ python -m pip check
 java -version
 ```
 
-[依赖清单](requirements.txt)固定 Toolkit 核心包、两个后端及模拟器依赖版本。命令先修复 TextWorld Linux wheel 多余的空行，让 pip 能读取 `Tag` 平台字段。[修复脚本](scripts/repair_textworld_wheel.py)重建安装记录，并逐文件核对包内代码和数据。安装后，临时 wheel 目录可清理。[官方发布包](https://pypi.org/project/textworld/1.7.0/)
+[依赖清单](requirements.txt)引用[核心包列表](requirements-core.txt)，固定两个后端及模拟器依赖版本。命令先修复 TextWorld Linux wheel 多余的空行，让 pip 能读取 `Tag` 平台字段。[修复脚本](scripts/repair_textworld_wheel.py)重建安装记录，并逐文件核对包内代码和数据。安装后，临时 wheel 目录可清理。[官方发布包](https://pypi.org/project/textworld/1.7.0/)
 
 上述版本组合在一个新建环境通过 `pip check`，并重放了两个后端的已有原生轨迹。记录中的早期 ScienceWorld 模型运行使用宿主机 OpenJDK 25.0.5.1。
 
@@ -191,13 +198,16 @@ docker --context default run --rm -it --init \
 
 ## 使用与检查
 
-以下命令从仓库根目录运行工具集离线测试。使用上文的 `planner-eval`、`planner-webshop` 或项目 Docker 工作区。Recipe 的集成检查见对应的运行说明。[战略采样 Recipe](../recipe/strategy-sampling/README.md#运行)
+以下命令从仓库根目录运行工具集离线测试。使用上文的 `planner-eval`、`planner-webshop` 或项目 Docker 工作区。各 Recipe 的测试使用本地夹具或模拟响应。
 
 ```bash
 PYTHONPATH=src python -m unittest discover -s src/toolkit/tests -q
+PYTHONPATH=src python -m unittest discover -s src/recipe/planner-centered/tests -q
+PYTHONPATH=src python -m unittest discover -s src/recipe/stage-delegation/tests -q
+PYTHONPATH=src python -m unittest discover -s src/recipe/strategy-sampling/tests -q
 ```
 
-为同一命令设置 `TOOLKIT_ALFWORLD_DATA` 与 `TOOLKIT_ALFWORLD_GAMEFILES` 可测试一个已匹配的 `dev` 游戏；后者指向现成的 `gamefiles.jsonl`。设置 `TOOLKIT_SCIWORLD_DATA` 可测试一个非生物分类任务。未配置的后端跳过。检查不调用模型 API。
+运行第一条 Toolkit 测试命令时，设置 `TOOLKIT_ALFWORLD_DATA` 与 `TOOLKIT_ALFWORLD_GAMEFILES` 可测试一个已匹配的 `dev` 游戏；后者指向现成的 `gamefiles.jsonl`。设置 `TOOLKIT_SCIWORLD_DATA` 可测试一个非生物分类任务。未配置的后端跳过。检查不调用模型 API。
 
 ### WebShop 文本检查
 

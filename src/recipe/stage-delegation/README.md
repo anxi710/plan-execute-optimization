@@ -1,110 +1,59 @@
 # 阶段委派测试集对照
 
-用同一批 134 道 ALFWorld `test`（`valid_unseen`）任务，比较阶段委派与无 Planner 执行。每题两组各从同一游戏文件独立重置，使用同一 DeepSeek-V4.1-Flash Executor、环境动作候选、采样参数和执行预算。无 Planner 组省略计划和求助。当前带 Planner 组用 v0.5 协议，Planner 为 Qwen3.8-27B。[v0.4 历史完整测试](../../../experiments/alfworld-stage-delegation/README.md#完整测试集配对对照)
+本目录运行 v0.5 单会话对照。只读结果可从[实验与轨迹](../../../experiments/README.md#对照与轨迹)进入。单题验收用 [Planner-Centered Recipe](../planner-centered/README.md)。以下命令从仓库根目录执行，先激活 [`planner-eval`](../../toolkit/README.md#conda) 环境。
 
-使用 `planner-eval` 环境，从仓库根目录运行。数据目录须包含 `alfworld_test_tasks.jsonl`、`base_config.yaml`、逻辑文件和完整测试游戏。`gamefiles.jsonl` 须与任务表逐项对应。以 `--check-data` 代替 `--run-dir` 可离线验证全部 134 条初态。
+## 离线核查与网页导出
 
-```bash
-data_dir=experiments/alfworld-stage-delegation/runs/data/alfworld-test
-run_dir=experiments/alfworld-stage-delegation/runs/execution-baseline-v05
-conda run --no-capture-output -n planner-eval \
-  python src/recipe/stage-delegation/run.py \
-  --data-dir "$data_dir" --gamefiles "$data_dir/gamefiles.jsonl" \
-  --run-dir "$run_dir"
-```
+[ALFWorld 数据检查](../../../data/alfworld/README.md#离线核查)和 [ScienceWorld 数据检查](../../../data/sciworld/README.md#离线核查)用 `run.py --check-data` 重置原生环境、核对任务与规划。ScienceWorld 需要本机 Java 回环连接。两者都不调用模型。
 
-程序通过项目 `.env` 或进程环境读取同济接口设置。默认每条轨迹最多 30 个环境步和 60 次 Executor 请求。Planner 无独立上限。默认并发 4，两组共享每分钟 100 次请求。只对暂时性 API 故障补跑一次。重复相同命令可续跑，已完成的轨迹保留原结果。
+本地已有 `data/index.json` 和配套轨迹时，直接[启动研究网站](../../../README.md#怎么用)。网站通过 `/reviews/` 读取下列默认目录的数据，页面由网站统一渲染。
 
-`manifest.json` 记录运行状态和两组进度，`settings.json` 保存固定配置。最终轨迹按条件保存在 `trials/`，恢复前的尝试保存在 `attempts/`。运行目录同时保留任务表、环境配置和实际运行源码。用下列命令生成离线比较：
+只剩原始运行目录时，可选下列对应的 `export_channel_review.py` 命令重建索引和轨迹副本。若还要生成独立 HTML，先安装前端依赖并执行同组的 `npm` 构建命令。重新导出会更新目标文件，要保留旧导出可将 `site_dir` 先改为空目录。
 
-```bash
-python src/recipe/stage-delegation/report.py --run-dir "$run_dir"
-```
+| 核对内容 | 默认位置（相对仓库根目录） |
+| --- | --- |
+| [求助渠道](#生成三组审阅网页) | `experiments/alfworld-stage-delegation/runs/executor-only-v05-20261209/site/` |
+| [Planner 型号](#审阅-planner-型号对照) | `experiments/alfworld-stage-delegation/runs/qwen-planner-v05-rerun-20261209/site/` |
+| [ALFWorld 判分规则](#mpo-首条消息对照) | `data/alfworld/comparison/` |
+| [ScienceWorld 题型规则](#七组核查页与配对报告) | `data/sciworld/comparison/` |
 
-`comparison.json` 保存逐题结果、配对成功率差、缺评范围，以及包含恢复尝试的动作和 token 成本。
+以下四组命令只读取已完成的运行记录，导出到 `site_dir`。网页通过 HTTP 按题读取原始轨迹。单独迁移时需保留整个导出目录。
 
-## 求助渠道复验
+### 生成三组审阅网页
 
-使用 `--compare-replan-channels` 比较原生 `request_help` 与 `<available_actions>` 中的 `replan`。两组使用同一套 KEEP 解析规则，从同一批 134 个测试游戏分别独立重置。用新的运行目录保存结果。[当前 KEEP 格式](../../toolkit/README.md#统一提示词)
+[求助渠道分析](/reviews/alfworld-channels/analysis.html)使用原生工具、文本求助和同期单独执行的无规划组。[逐题轨迹](/reviews/alfworld-channels/trajectories.html)可核对求助和实际交付的答复。早期导出中有 23 条轨迹缺少 `delivered_revisions` 定位字段。原始事件和评分保留，可查[32 次修订](../../../experiments/alfworld-stage-delegation/v05-three-arm-analysis.md#32-次已下发修订的逐次对读)或用下列命令重新导出。
 
 ```bash
-data_dir=experiments/alfworld-stage-delegation/runs/data/alfworld-test
-run_dir=experiments/alfworld-stage-delegation/runs/replan-channels-v05-20261209
-conda run --no-capture-output -n planner-eval \
-  python src/recipe/stage-delegation/run.py \
-  --data-dir "$data_dir" --gamefiles "$data_dir/gamefiles.jsonl" \
-  --run-dir "$run_dir" --compare-replan-channels
-```
-
-完成后用同一 `report.py --run-dir "$run_dir"` 入口比较求助时机、明确占位求助、缺评、成功率和成本。[实验协议](../../../experiments/alfworld-stage-delegation/README.md#v05-求助渠道复验)
-
-## 无规划复跑
-
-用 `--executor-only` 单独运行 134 个测试游戏。该入口只加载 Executor 模型。保存到新的 `--run-dir`，以便与此前两种求助渠道逐题比较。[三组横向对照](../../../experiments/alfworld-stage-delegation/README.md#三组横向对照)
-
-## 生成三组审阅网页
-
-在两次运行均结束后，从仓库根目录构建页面并导出真实数据。导出会核对各组的任务、初态、模型和预算，并将每条原始轨迹按需供页面读取。
-
-导出后启动[研究网站](../../../README.md#怎么用)，再从网站打开下列实验入口。下文各组页面也由研究网站提供。
-
-```bash
-channels_run=experiments/alfworld-stage-delegation/runs/replan-channels-v05-20261209
-executor_run=experiments/alfworld-stage-delegation/runs/executor-only-v05-20261209
-site_dir="$PWD/$executor_run/site"
-npm --prefix web run build:channel-review -- --outDir "$site_dir"
-conda run --no-capture-output -n planner-eval \
-  python src/recipe/stage-delegation/export_channel_review.py \
-  --channels-run "$channels_run" --executor-run "$executor_run" --output-dir "$site_dir"
-```
-
-打开[三组分析](/reviews/alfworld-channels/analysis.html)或[对话轨迹](/reviews/alfworld-channels/trajectories.html)。代码与数据可以随整个 `site/` 目录保留。页面用 HTTP 读取按题存放的轨迹。
-
-## 审阅 Planner 型号对照
-
-用 `--replan-action-only` 单独复跑文本重规划组。随后用 `--qwen-run` 和 `--planner-run` 导出三组。前者提供 Qwen 文本重规划，后者同时提供 DeepSeek 文本重规划和最新无规划。终局成绩使用 API 定向补跑后的版本，补跑前的尝试可在对应轨迹里选择。
-
-```bash
-qwen_run=experiments/alfworld-stage-delegation/runs/qwen-planner-v05-rerun-20261209
-planner_run=experiments/alfworld-stage-delegation/runs/deepseek-planner-v05-20261209
-keep_run=experiments/alfworld-stage-delegation/runs/deepseek-keep-reevaluation-v05-20261209
-keep_followup=experiments/alfworld-stage-delegation/runs/deepseek-keep-duplicate-continuation-v05-20261209
-site_dir="$PWD/$qwen_run/site"
-npm --prefix web run build:channel-review -- --outDir "$site_dir"
-conda run --no-capture-output -n planner-eval \
-  python src/recipe/stage-delegation/export_channel_review.py \
-  --qwen-run "$qwen_run" --planner-run "$planner_run" --keep-review "$keep_run" \
-  --keep-followup "$keep_followup" --output-dir "$site_dir"
-```
-
-打开[型号分析](/reviews/alfworld-planners/analysis.html)或[三组对话轨迹](/reviews/alfworld-planners/trajectories.html)。导出共 402 个逐题终局结果及相应的归档尝试，保留原始 JSON。`--keep-review` 载入五条首次格式复评，`--keep-followup` 载入三条从第二次格式卡点续跑的复评。总表采用各题最近一次获评的续跑终局，配对统计随之更新。对话页可切回原始尝试。[续跑记录](/reviews/alfworld-planners/analysis.html#keep-review)
-
-在对话页的「对照组」勾选要阅读的组。选中的组直接并排显示。分享链接会保留所选的组和轨迹筛选。[对照 DeepSeek 和 Qwen](/reviews/alfworld-planners/trajectories.html?task=34&arms=deepseek-text%2Cqwen-text&filter=revision)
-
-在对话页将「轨迹筛选」设为「调用过 replan」。筛选使用计分轨迹中已记录的求助，只要当前显示的一组发生过求助，就会保留该题。任务菜单和上下题按钮使用同一组筛选结果。[打开筛选后的对话页](/reviews/alfworld-planners/trajectories.html?filter=replan)
-
-选择「实际下发修订」时，网站核对 Executor 随后的实际输入是否含有新的计划。只有 KEEP 的任务会被过滤掉。点击各组轨迹顶部的「修订 E…」查看下发的新计划，点击计划内的链接查看 Executor 收到它后给出的回复。[打开实际下发修订](/reviews/alfworld-planners/trajectories.html?task=31&filter=revision#deepseek-text-event-30)
-
-## MPO 首条消息对照
-
-第四组在无规划 Executor 的首条 User 消息中加入已发布的 MPO 测试规划。后续各轮沿用该会话。直接使用仓库内的[配对测试数据](../../../data/alfworld/README.md)，每题以原三组的游戏编号和相对路径配对。以下命令从仓库根目录运行，Python 使用 `planner-eval` 环境。
-
-```bash
-data_dir=data/alfworld
 base=experiments/alfworld-stage-delegation/runs
-python src/recipe/stage-delegation/run.py --data-dir "$data_dir" --gamefiles "$data_dir/gamefiles.jsonl" \
-  --mpo-plans "$data_dir/mpo_test_plans.jsonl" --check-data
+site_dir="$PWD/$base/executor-only-v05-20261209/site"
+npm --prefix web run build:channel-review -- --outDir "$site_dir"
+python src/recipe/stage-delegation/export_channel_review.py \
+  --channels-run "$base/replan-channels-v05-20261209" \
+  --executor-run "$base/executor-only-v05-20261209" --output-dir "$site_dir"
 ```
 
-要重新评测，将 `--check-data` 换成 `--run-dir 新的运行目录`。如需从上游发布文件重新生成本地规划，在离线检查命令中将 `--mpo-plans "$data_dir/mpo_test_plans.jsonl"` 替换为 `--mpo-data-dir /path/to/MPO/data/alfworld --export-mpo-plans`。这会核对游戏、公开题面和原始编号，并写入本地 `mpo_test_plans.jsonl`。
+### 审阅 Planner 型号对照
 
-补测两组判分规则对照时，给同一条评测命令增加 `--compare-scoring-rules`，使用新的运行目录。它在全部 134 道题都注入同一份规则，仅在 `rules-mpo` 组附上规划。运行清单保存规则原文及事前指定的 23 个题号。
-
-若最后一次 Executor 请求因限流、超时或连接故障没有返回回复，用 `python src/recipe/stage-delegation/resume_scoring_rules.py --run-dir 运行目录 --check` 离线核对中断前的轨迹。原评测结束后，去掉 `--check` 可从同一请求继续。已经获得原生分数的轨迹沿用原结果。恢复清单、原始中断请求和新增调用均保存在运行目录。完成后使用同一脚本的 `--verify-scores` 可离线重放全部 268 条轨迹，逐步核对动作、观察、候选菜单和最终原生评分。
-
-下列命令将三组首条消息对照加入原三组。原任务的 KEEP 复评仍参与计分。导出时逐条核对首条消息、同题规划原文、动作菜单和求助权限，并复制原始轨迹。单独复现历史四组时可省略 `--rules-run`。
+[型号分析](/reviews/alfworld-planners/analysis.html)比较重跑的 Qwen 文本、DeepSeek 文本与同批无规划。`--keep-review` 读入五条首次格式复评，`--keep-followup` 读入[三条第二次续跑](../../../experiments/alfworld-stage-delegation/README.md#重复闭标签协议与三题续跑)。总表计入最近获评的终局，可回查 402 条终局轨迹及相应的归档尝试。[续跑记录](/reviews/alfworld-planners/analysis.html#keep-review)
 
 ```bash
+base=experiments/alfworld-stage-delegation/runs
+site_dir="$PWD/$base/qwen-planner-v05-rerun-20261209/site"
+npm --prefix web run build:channel-review -- --outDir "$site_dir"
+python src/recipe/stage-delegation/export_channel_review.py \
+  --qwen-run "$base/qwen-planner-v05-rerun-20261209" --planner-run "$base/deepseek-planner-v05-20261209" \
+  --keep-review "$base/deepseek-keep-reevaluation-v05-20261209" \
+  --keep-followup "$base/deepseek-keep-duplicate-continuation-v05-20261209" --output-dir "$site_dir"
+```
+
+[对话页](/reviews/alfworld-planners/trajectories.html?task=34&arms=deepseek-text%2Cqwen-text&filter=revision)按勾选组并排显示，链接保留组别与筛选。[调用过 replan](/reviews/alfworld-planners/trajectories.html?filter=replan)保留任一显示组曾求助的题。[实际下发修订](/reviews/alfworld-planners/trajectories.html?task=31&filter=revision#deepseek-text-event-30)还要核对 Executor 后续输入中有新计划，会排除只收到 `KEEP` 的题。
+
+### MPO 首条消息对照
+
+[ALFWorld 六组分析](/reviews/alfworld-mpo/analysis.html#scoring-rules)复用上面的三组和 KEEP 复评，再加入 MPO 首条规划、仅判分规则、规则加 MPO。导出逐题检查初始消息、规划原文、动作菜单和求助权限。只复现原四组时省略 `--rules-run`，另选输出目录。[第 54 题轨迹](/reviews/alfworld-mpo/trajectories.html?task=54&arms=rules-only,rules-mpo) · [规则与范围](../../../experiments/alfworld-stage-delegation/README.md#同一判分规则下的-mpo-对照)
+
+```bash
+base=experiments/alfworld-stage-delegation/runs
 site_dir="$PWD/data/alfworld/comparison"
 npm --prefix web run build:channel-review -- --outDir "$site_dir"
 python src/recipe/stage-delegation/export_channel_review.py \
@@ -114,77 +63,104 @@ python src/recipe/stage-delegation/export_channel_review.py \
   --mpo-run "$base/mpo-initial-v05-20261209" --rules-run "$base/rules-v05-20261209" --output-dir "$site_dir"
 ```
 
-[六组分析](/reviews/alfworld-mpo/analysis.html#scoring-rules) · [两组判分规则对照的同题轨迹](/reviews/alfworld-mpo/trajectories.html?task=54&arms=rules-only,rules-mpo) · [实验协议与结果](../../../experiments/alfworld-stage-delegation/README.md#同一判分规则下的-mpo-对照)
+### 七组核查页与配对报告
+
+[ScienceWorld 七组分析](/reviews/scienceworld/analysis.html#family-rules)逐条核对原生任务、评分、模型、共用操作提示、MPO 原文和冻结题型规则。只导出[六组](#两组操作提示与六组核查页)时省略 `--family-run`，原四组再省略 `--rules-run`。历史版本另选输出目录。
+
+```bash
+run_root=experiments/sciworld-stage-delegation/runs/four-arm-v05-20261209
+site_dir="$PWD/data/sciworld/comparison"
+npm --prefix web run build:channel-review -- --outDir "$site_dir"
+python src/recipe/stage-delegation/export_channel_review.py \
+  --planner-run "$run_root/deepseek-control" --qwen-run "$run_root/qwen" --mpo-run "$run_root/mpo" \
+  --rules-run "$run_root/operation-hints" --family-run "$run_root/family-rules" --output-dir "$site_dir"
+```
+
+七组数据齐全后可重新生成[配对报告](../../../experiments/sciworld-stage-delegation/family-rules-v1/results.md)。下例只写临时文件并比较内容。[同题轨迹](/reviews/scienceworld/trajectories.html) · [分歧题解读](../../../experiments/sciworld-stage-delegation/family-rules-v1/residual-cases.md)
+
+```bash
+report=$(mktemp)
+python src/recipe/stage-delegation/family_rules_report.py --site "$site_dir" --output "$report"
+diff -u experiments/sciworld-stage-delegation/family-rules-v1/results.md "$report"
+```
+
+## 运行前的共同设置
+
+以下评测与恢复会调用模型。按[操作边界](../../../AGENTS.md#操作边界)核对预算和授权。脚本从仓库 `.env` 或进程环境读取 `TONGJI_API_BASE` 和 `TONGJI_API_KEY`。默认每条轨迹最多 30 个环境步、60 次 Executor 请求，Planner 无单独上限。并发 4，共享每分钟 100 次请求，暂时性 API 故障自动补跑一次。
+
+新实验使用独立目录。续跑前看 `manifest.json`、`settings.json` 和实际进程，确认运行已停、范围和设置不变，再重复同一命令。终局保存在 `trials/`，恢复前的尝试在 `attempts/`。运行目录另存任务表、环境配置和源码。重现旧成绩需用对应批次的设置和快照。
+
+## ALFWorld 测试集
+
+使用[配对数据](../../../data/alfworld/README.md)中的 134 个 `valid_unseen` 游戏，逐题从同一游戏文件独立重置。数据目录需有 `alfworld_test_tasks.jsonl`、`gamefiles.jsonl`、`base_config.yaml`、逻辑文件和游戏。默认对照为 Qwen3.8-27B 文本规划与无规划，均用 DeepSeek-V4.1-Flash Executor。旧 [v0.4 全集结果](../../../experiments/alfworld-stage-delegation/README.md#完整测试集配对对照)另列。
+
+```bash
+run_dir=experiments/alfworld-stage-delegation/runs/execution-baseline-v05
+python src/recipe/stage-delegation/run.py --data-dir data/alfworld \
+  --gamefiles data/alfworld/gamefiles.jsonl --run-dir "$run_dir"
+```
+
+### 求助渠道复验
+
+换新目录并加 `--compare-replan-channels`，比较原生 `request_help` 和动作菜单中的文本 `replan`，两组共用 [KEEP 解析规则](../../toolkit/README.md#统一提示词)。[实验协议](../../../experiments/alfworld-stage-delegation/README.md#v05-求助渠道复验)
+
+默认双组和渠道复验均可离线运行 `python src/recipe/stage-delegation/report.py --run-dir "$run_dir"`。`comparison.json` 包括逐题成败、配对差、缺评范围和全部尝试成本。渠道报告另列求助时机和占位求助。
+
+### 无规划复跑
+
+`--executor-only` 只运行无规划组，`--replan-action-only` 只运行文本求助组。两者各用新目录。复现型号对照中的 DeepSeek 与无规划同批运行时，在默认命令中加 `--planner-model DeepSeek-V4.1-Flash`。[三组横向对照](../../../experiments/alfworld-stage-delegation/README.md#三组横向对照) · [型号对照](../../../experiments/alfworld-stage-delegation/README.md#最新三组结果)
+
+### 同题规划与判分规则
+
+- 在默认命令中加 `--mpo-plans data/alfworld/mpo_test_plans.jsonl`，只跑首条消息附逐题规划的 Executor。加上 `--compare-scoring-rules` 则跑两组相同判分说明，仅 `rules-mpo` 另收规划。运行清单保留规则和预定的 23 个题号。
+- 若需从发布文件重建本地规划，在数据检查中用 `--mpo-data-dir /path/to/MPO/data/alfworld --export-mpo-plans` 替换 `--mpo-plans`，保留 `--check-data`。这会写入数据目录的 `mpo_test_plans.jsonl`。
+- 对判分规则两组，`python src/recipe/stage-delegation/resume_scoring_rules.py --run-dir "$run_dir" --check` 离线核对中断前缀。原运行结束后，若已获准恢复，去掉 `--check` 可从未获回复的 Executor 请求继续。完成后换成 `--verify-scores` 可离线重放全部 268 条轨迹，核对动作、观察、菜单与原生评分。
 
 ## ScienceWorld 四组对照
 
-使用与 ALFWorld 相同的 v0.5、模型、采样、请求频率和逐条预算。ScienceWorld 按 MPO 的测试清单选择 211 个 variation，每题四组独立重置。同一时刻只运行一个批次，DeepSeek Planner 与无规划同批，随后运行 Qwen 和 MPO。[实验协议](../../../experiments/sciworld-stage-delegation/README.md#v05-四组测试集对照) · [数据来源](../../../data/sciworld/README.md)
-
-从仓库根目录、在 `planner-eval` 环境执行。第一条命令用本地发布文件生成配对规划，只启动模拟器。第二条命令运行模型，原样重复可以续跑，已完成题目和归档尝试均会保留。
+[四组协议](../../../experiments/sciworld-stage-delegation/README.md#v05-四组测试集对照)沿用上述模型、采样和预算。先做[数据检查](../../../data/sciworld/README.md#离线核查)。如需重建规划文件，在检查命令中用 `--mpo-data-dir data/sciworld --export-mpo-plans` 替换 `--mpo-plans` 及其参数。下例从新目录启动，依次处理 DeepSeek 与无规划、Qwen、MPO 三个批次，每组各 211 个实例。
 
 ```bash
-run_root=experiments/sciworld-stage-delegation/runs/four-arm-v05-20261209
-python src/recipe/stage-delegation/run.py --benchmark sciworld --data-dir data/sciworld \
-  --mpo-data-dir data/sciworld --export-mpo-plans --check-data
+run_root=experiments/sciworld-stage-delegation/runs/scienceworld-v05
 python src/recipe/stage-delegation/run_sciworld.py "$run_root"
 ```
 
-四组共用同一份模型和协议源码快照。本轮运行目录的 `provider-key-order.json` 保存研究者授权的环境变量名和顺序。学校接口明确报告套餐额度耗尽时，依次使用主凭据、LX、XH 和 CSX。切换记录只保存变量名、时间、模型和服务端原因。普通 HTTP 429 或超时沿用原重试流程。调用地址、模型采样和每条请求预算沿用原设置。
-
-第一条命令离线统计缺评的错误、调用角色和阶段。四组结束且接口负载下降后，运行第二条命令。它只补跑最后一次请求未收到回复且出现暂时性接口错误的题。每个 variation 重新取样，补跑最多两条并发、每分钟 60 次请求。Planner 的同一请求可以退避重试，逐次记录。每次 Executor HTTP 请求都占用该次轨迹的 60 次调用预算。模型已回复但因截断或格式无法执行的题保留原判。
-
-```bash
-python src/recipe/stage-delegation/recover_sciworld.py "$run_root" --check
-python src/recipe/stage-delegation/recover_sciworld.py "$run_root"
-```
+四组共用源码快照。默认只用主凭据。历史运行的 `provider-key-order.json` 记录当时获准使用的环境变量名与顺序。仅当接口明确返回额度耗尽时按顺序切换，普通限流和超时沿用原重试流程。切换记录保留变量名、时间、模型和原因。
 
 ### 两组操作提示与六组核查页
 
-另跑两组相同操作提示的对照时，使用同一测试清单、原配置和独立源码快照。以下命令只写入 `operation-hints/` 批次以及矩阵共用的额度记录。第一条运行模型，第二条离线核查缺评，第三条只处理该批未收到模型回复的可重试请求。
+在同一 `run_root` 下另跑两组共用操作提示的对照。`operation-hints/` 保留独立源码快照，沿用同一测试清单和配置。两组都有操作提示，只有一组另加 MPO。[同提示结果](/reviews/scienceworld/analysis.html#scoring-rules) · [导出四至七组](#七组核查页与配对报告)
 
 ```bash
 python src/recipe/stage-delegation/run_sciworld.py "$run_root" --compare-scoring-rules
-python src/recipe/stage-delegation/recover_sciworld.py "$run_root" --compare-scoring-rules --check
-python src/recipe/stage-delegation/recover_sciworld.py "$run_root" --compare-scoring-rules
 ```
-
-从同一目录构建六组核查页。导出逐条校验原生任务、评分、调用模型、相同提示和 MPO 原文。分析页可跳到缺评请求和补跑前的原始轨迹。只导出原四组时，省略 `--rules-run` 参数。
-
-```bash
-site_dir="$PWD/data/sciworld/comparison"
-npm --prefix web run build:channel-review -- --outDir "$site_dir"
-python src/recipe/stage-delegation/export_channel_review.py --planner-run "$run_root/deepseek-control" \
-  --qwen-run "$run_root/qwen" --mpo-run "$run_root/mpo" --rules-run "$run_root/operation-hints" --output-dir "$site_dir"
-```
-
-题型规则组完成后，在上述导出命令中另传 `--family-run "$run_root/family-rules"`，即可加入第七组。导出器逐条核对冻结规则、首轮输入及环境配置。随后根据同一份核查数据生成报告。
-
-```bash
-python src/recipe/stage-delegation/family_rules_report.py --site "$site_dir" \
-  --output experiments/sciworld-stage-delegation/family-rules-v1/results.md
-```
-
-[ScienceWorld 对照分析](/reviews/scienceworld/analysis.html) · [相同操作提示下的 MPO 对照](/reviews/scienceworld/analysis.html#scoring-rules) · [同题对话轨迹](/reviews/scienceworld/trajectories.html)
 
 ### 单独运行冻结的题型规则
 
-每个原生类型只查一次规则表。新批次复用已有的通用提示和 Executor，把一至四条固定规则放在原 MPO 规划位置。用与旧实验相同的 `planner-eval` Conda 环境，在仓库根目录执行。准备命令只核对数据和配置。正式命令会调用学校接口，并从已有终局继续。[归纳与评分协议](../../../experiments/sciworld-stage-delegation/family-rules-v1/protocol.md)
+依赖同一目录下已完成的 `operation-hints/`。运行器核对任务、模型、环境、预算、共用提示及源码。`--prepare-only` 仅在本地准备和核对 `family-rules/`，会保存配置与规则。去掉它会调用模型。该批使用已知类型查表，每类实际有 2–4 条规则。[冻结协议](../../../experiments/sciworld-stage-delegation/family-rules-v1/protocol.md)
 
 ```bash
-run_root=experiments/sciworld-stage-delegation/runs/four-arm-v05-20261209
 book=experiments/sciworld-stage-delegation/family-rules-v1/rulebook.json
 python src/recipe/stage-delegation/run_sciworld.py "$run_root" --family-rules "$book" --prepare-only
-python src/recipe/stage-delegation/run_sciworld.py "$run_root" --family-rules "$book"
+```
+
+### 核对缺评与定向恢复
+
+下列命令分别离线检查原四组、操作提示两组、题型规则组。在已有运行目录上使用时，先将 `run_root` 设为对应路径。
+
+```bash
+python src/recipe/stage-delegation/recover_sciworld.py "$run_root" --check
+python src/recipe/stage-delegation/recover_sciworld.py "$run_root" --compare-scoring-rules --check
 python src/recipe/stage-delegation/recover_sciworld.py "$run_root" --family-rules --check
 ```
 
-七组结束后，使用上一节的 `export_channel_review.py` 命令，额外传入 `--family-run "$run_root/family-rules"`。主报告可用 `python src/recipe/stage-delegation/family_rules_report.py --site "$site_dir" --output experiments/sciworld-stage-delegation/family-rules-v1/results.md` 重新生成。[三组同题报告](../../../experiments/sciworld-stage-delegation/family-rules-v1/results.md) · [实际规划与原生动作的逐题解读](../../../experiments/sciworld-stage-delegation/family-rules-v1/residual-cases.md)
-
-若核查定位到可重试且未收到模型回复的请求，去掉 `--check` 启动该批次的定向恢复，然后再次核查。计分轨迹、归档尝试和实际使用的规则保存在 `$run_root/family-rules/`。
+只有原批次已结束且获准补跑时，才对相应命令去掉 `--check`。恢复从头重采样未获回复且可重试的题，保留归档尝试。并发最多 2，每分钟 60 次请求。Planner 重试逐次记录，Executor 每次 HTTP 请求计入 60 次上限。截断或格式缺评保留原判。
 
 ## 训练集后缀校准
 
-`calibrate.py` 从官方发布的 `json_2.1.2_tw-pddl.zip` 选取训练游戏，使用同目录完整测试入口所用的协议、模型和预算设置。数据准备读取已保存的 ALFWorld 基础配置和逻辑文件。选择新的运行目录，用 `planner-eval` 环境在仓库根目录执行。第二条命令调用模型，第三条只读取本地结果。
+[八条后缀](../../../experiments/alfworld-stage-delegation/v05-train-suffix-calibration.md)从相同初态或求助点继续，替换指定 Planner 回复，再让固定 Executor 独立采样。该过程不更新参数。[数据和成本](../../../experiments/alfworld-stage-delegation/README.md#训练集八条后缀校准)
+
+准备时需要官方训练游戏压缩包，以及 `experiments/alfworld-stage-delegation/runs/data/alfworld-test/` 中的 `base_config.yaml` 和 `logic/`。下例第一条 Python 命令只准备数据，第二条调用模型，第三条从 `api/` 请求和 `trials/` 轨迹生成离线报告。
 
 ```bash
 run_dir=experiments/alfworld-stage-delegation/runs/train-suffix-reproduction
@@ -192,5 +168,3 @@ python src/recipe/stage-delegation/calibrate.py --run-dir "$run_dir" --prepare-f
 python src/recipe/stage-delegation/calibrate.py --run-dir "$run_dir"
 python src/recipe/stage-delegation/suffix_report.py --run-dir "$run_dir" --output "$run_dir/comparison.md"
 ```
-
-运行器在原协议内重放已保存的模型回复与环境动作，逐项核对决策前的消息、动作菜单和观察。它只替换指定的 Planner 回复，此后的模型调用由同一接口重新采样。`api/` 按真实请求保存输入、回复和用量，`trials/` 保存包含公共前缀的完整轨迹。[本轮结果](../../../experiments/alfworld-stage-delegation/v05-train-suffix-calibration.md) · [数据和成本口径](../../../experiments/alfworld-stage-delegation/README.md#训练集八条后缀校准)

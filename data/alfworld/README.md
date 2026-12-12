@@ -1,6 +1,8 @@
 # ALFWorld baseline 对照数据
 
-此目录保存本项目实际评测的 134 个 `valid_unseen` 游戏。后续 baseline 按 `id` 和 `gamefile` 配对。各文件都是本地副本，可以一起搬到其他工作目录。MPO 发布文件中的数字编号只用于查找原文。
+用 `id` 和 `gamefile` 一起配对 134 个 `valid_unseen` 游戏。MPO 原始编号只用于回查规划，题面文字可能重复。整目录可一并搬移，Git 只保留说明。
+
+## 文件与配对
 
 | 文件 | 用途 |
 | --- | --- |
@@ -13,11 +15,31 @@
 
 对齐时核对同路径游戏的 PDDL 初态和任务目标，再用房间描述与 MPO 版本的公开目标匹配发布规划。77 种不同的 MPO 题面覆盖全部 134 个游戏。对重复题面，沿用上游加载器的最后一条匹配规则，`matching_ids` 保留所有候选。两个题面的候选规划原文有差异。第 50 题在两份游戏的文字描述不同，代表同一个灯下查看闹钟的任务。[措辞差异](historical-task-text-differences.json) · [MPO 原加载器](https://github.com/WeiminXiong/MPO/blob/5529eca70ab352eb7e56533ca44cb60fbf34bef1/tasks/alfworld.py)
 
-在结果表中，`current-control` 是原无规划组，`mpo-initial` 是 MPO 首条消息组，`deepseek-text` 和 `qwen-text` 是两种在线文本规划组。`rules-only` 和 `rules-mpo` 均在相同位置收到同一份通用判分说明，后者另收到同题 MPO 规划。按相同的 `id` 和 `gamefile` 连接各组，`success` 和 `reward` 为 `null` 时表示缺评。
+## 六组设置与评分
 
-成本含该组在该题的归档尝试和实际续跑，重放前缀只计一次。两组判分规则对照均有 134 个原生评分。索引中的 `recovery` 记录中断请求和原始轨迹位置，计分轨迹的 `api_resume` 记录续跑点及期间的传输重发。`calls_without_usage` 是缺少 token 回执的请求数。MPO 的离线训练和原始规划生成成本未知。用公开题面与动作候选运行模型，分数和计分轨迹供事后比较。
+| `condition` | Executor 收到的额外信息 |
+| --- | --- |
+| `current-control` | 无外部规划。 |
+| `mpo-initial` | 首条消息附同题 MPO 规划。 |
+| `deepseek-text`、`qwen-text` | 对应在线 Planner 给出初始规划，执行中可用文本求助。 |
+| `rules-only`、`rules-mpo` | 同一位置给出相同判分说明，涉及清洗和冷却操作。仅后者再附同题 MPO 规划。 |
 
-从仓库根目录用 `planner-eval` 环境执行以下离线检查。该命令直接读取本目录内的文件。
+804 行中 793 行有原生评分。11 行缺评都在 `qwen-text`，`success` 和 `reward` 均为 `null`。两组判分对照各 134 行全部获评，分别成功 122、124 题。[规则原文与配对范围](../../experiments/alfworld-stage-delegation/README.md#同一判分规则下的-mpo-对照)
+
+## 怎样复算成本
+
+以下两行都只选两组共同成功的 117 题。表中每格先列 `rules-only`，再列 `rules-mpo`。
+
+| 统计范围 | 环境步 | 已报告的 Executor token |
+| --- | ---: | ---: |
+| 逐题打开 `trace`，只计最终获评过程 | 1,311 / 1,181 | 2,911,219 / 2,453,245 |
+| 汇总结果表的 `environment_steps` 和 `reported_tokens`，含归档尝试和实际续跑 | 1,635 / 1,332 | 3,559,226 / 2,676,835 |
+
+[得分与成本分析](../../experiments/alfworld-stage-delegation/v05-mpo-gains.md)中的节省 15.7% 使用第一行。第二行中，已回答的重放前缀只计一次。索引的 `recovery` 可追溯中断请求，轨迹的 `api_resume` 标明续跑点和传输重发。`calls_without_usage` 统计缺少 token 回执的请求。两行都没有 MPO 离线训练和原规划生成的成本。
+
+## 离线核查
+
+在仓库根目录激活 `planner-eval` 环境，核对游戏和规划。运行模型只用公开题面与动作候选，评分与轨迹留作事后比较。
 
 ```bash
 python src/recipe/stage-delegation/run.py --check-data \
@@ -25,4 +47,4 @@ python src/recipe/stage-delegation/run.py --check-data \
   --mpo-plans data/alfworld/mpo_test_plans.jsonl
 ```
 
-本地数据和完整轨迹不随 Git 分发。[判分规则对照与适用范围](../../experiments/alfworld-stage-delegation/README.md#同一判分规则下的-mpo-对照) · [运行与导出命令](../../src/recipe/stage-delegation/README.md#mpo-首条消息对照)
+[运行与导出命令](../../src/recipe/stage-delegation/README.md#mpo-首条消息对照) · [本地六组分析](/reviews/alfworld-mpo/analysis.html#scoring-rules)
