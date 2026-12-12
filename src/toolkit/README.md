@@ -51,8 +51,6 @@ ALFWorld 的候选已填入对象名称。[TextWorld 1.7.0](https://github.com/m
 | `rollout/` | 共享执行会话与运行循环，组合批量采样、记录输出和已有轨迹读取。 |
 | `utils/` | 读写 JSON 和 JSONL，写入时原子替换目标文件。 |
 
-## 四种运行框架
-
 旧四框架和后续六配置均已停用，控制器、提示词、矩阵入口和导出器保留在 Git 历史。复现使用对应的源码、协议和配置。[早期协议](../../experiments/planner-centered/README.md#协议变更与撤回项) · [六配置矩阵](../../experiments/planner-centered-v2/README.md#实验标识与范围)
 
 ## 模型推理设置与输出

@@ -1,6 +1,6 @@
 # 同任务的高层战略采样
 
-2026 年 11 月 17 日。研究者授权使用现有 DeepSeek API key 和 `plan-test` 环境开展本次有界实验。问题是，同一初态下独立采样高层规划时，会不会集中在少数路线，漏掉固定 Executor 能执行的替代路线。
+2026-11-17 的首轮 DeepSeek 诊断已结束。在 ALFWorld 任务 2，独立采样漏掉了先查电视柜的路线。固定 Executor 按这条路线或先查茶几都用 4 步成功。覆盖更多路线能暴露漏采，未必减少步数或提高成功率。[组会反馈](../../RESEARCH.md#11-月-27-日组会反馈) · [仍在讨论的多样性问题](../../DISCUSSION.md#策略与表述如何区分)
 
 ## 结果
 
@@ -29,11 +29,11 @@
 
 API 共收到 192 条 Planner 回复与 1,473 条 Executor 回复，返回用量合计 2,940,065 token。按运行时的 DeepSeek Flash 非高峰公开价估算为 0.109 美元，实际账单以账户为准。[DeepSeek 计价](https://api-docs.deepseek.com/quick_start/pricing/)
 
-生成计划的代表执行用于诊断个案。它适合观察执行是否体现规划中的决策，也保留意外汇合与失败。按条件的终局成功数只描述实际执行的代表，抽取方式随候选路线而变。
+代表计划按候选路线选取，终局成功数只描述实际执行的样本。
 
 ## 运行与产物
 
-本地运行目录为 [v04-strategy-sampling-run01](runs/v04-strategy-sampling-run01/)。数据读取自本机现有 ALFWorld `valid_seen` 数据，原始路径记录在 `mapping.yaml` 和运行配置，执行并发为 16。运行环境为 Conda `plan-test`，Python 3.11.16，ALFWorld 0.3.5，TextWorld 1.7.0。首轮复用 `planner-eval` 的 `8019c64e664ba517171a5149674f429d370404ef`，当时的编排脚本为未提交的工作区修改。[实验协议与当前 Recipe](../../src/recipe/strategy-sampling/README.md)
+研究者授权在 `plan-test` 环境通过 DeepSeek API 做这一轮有界实验。本地运行目录为 [v04-strategy-sampling-run01](runs/v04-strategy-sampling-run01/)。数据读取自本机现有 ALFWorld `valid_seen` 数据，原始路径记录在 `mapping.yaml` 和运行配置，执行并发为 16。运行版本为 Python 3.11.16，ALFWorld 0.3.5，TextWorld 1.7.0。首轮复用 `planner-eval` 的 `8019c64e664ba517171a5149674f429d370404ef`，当时的编排脚本为未提交的工作区修改。[实验协议与当前 Recipe](../../src/recipe/strategy-sampling/README.md)
 
 | 位置 | 内容 |
 | --- | --- |

@@ -6,14 +6,14 @@ body:
     id: question
     attributes:
       label: 要回答的问题
-      description: 链接 RESEARCH.md 的当前问题、PROPOSAL.md 的对应部分或已有证据，说明要补哪项缺口及依赖的审核状态。不重复整份研究判断。
+      description: 链接 RESEARCH.md、DISCUSSION.md、提案或已有证据，说明这次要补哪项缺口。
     validations:
       required: true
   - type: textarea
     id: scope
     attributes:
       label: 动作、范围与产物
-      description: 准备做什么？依赖什么？产物存在哪里？阅读注明类型与深度，实验链接方案。按需在侧栏关联阶段 Milestone。
+      description: 说明动作、范围与产物路径。依赖中间成果时标明对应版本和审核或豁免范围。阅读注明深度，实验链接方案。按需关联 Milestone。
     validations:
       required: true
   - type: textarea
@@ -27,6 +27,6 @@ body:
     id: resources
     attributes:
       label: 预算与前置条件
-      description: 涉及计算时填写模型、数据、GPU、调用、预计时长及授权范围；不涉及则可留空。条件性安排不代表运行授权。
+      description: 涉及计算时注明模型、数据、GPU、调用和预计时长，分别标明已获授权与待确认的部分。
     validations:
       required: false

@@ -1,156 +1,117 @@
 # Planner–Executor Optimization
 
-个人研究仓库，计划投稿 ICML 2027。研究固定 Executor 时，Planner 怎样通过阶段委派和路线修订改善长程任务的成功率与执行效率。
+固定执行器（Executor）后，规划器（Planner）能否从执行反馈中学会减少返工，在相同预算内完成更多未见任务？这个个人研究项目以强化学习（RL）后训练为目标，计划投稿 [ICML 2027](RESEARCH.md#submission-constraints)。
 
-[打开研究网站](http://localhost:5173/) · [当前提案](PROPOSAL.md) · [研究工作台](RESEARCH.md) · [研究讨论](DISCUSSION.md) · [历史方案](RESEARCH.md#proposal-history) · [论文](papers/README.md) · [实验](experiments/README.md)
+[打开本地网站](http://localhost:5173/) · [首次启动](#怎么用) · [当前提案](PROPOSAL.md) · [研究工作台](RESEARCH.md) · [论文笔记](papers/README.md) · [实验与轨迹](experiments/README.md#对照与轨迹)
 
-提案的[审核记录](RESEARCH.md#decisions)和[下一步](RESEARCH.md#下一步)见研究工作台。
+| 想了解什么 | 从哪里读 |
+| --- | --- |
+| 已经确认了什么 | [当前判断](RESEARCH.md#当前判断) · [实验依据](RESEARCH.md#judgment-context) · [研究决定、提案审核与授权](RESEARCH.md#decisions) |
+| 还在讨论什么 | [候选问题、反例和待验证对照](DISCUSSION.md#仍在讨论) · [下一步](RESEARCH.md#下一步) |
+| 哪些工作已经结束 | [撤回或替代的做法](DISCUSSION.md#已撤回被替代或已结束) · [历史实验与待审项](RESEARCH.md#experiment-context) · [旧提案和训练背景](RESEARCH.md#proposal-history) |
 
 ## 研究设置
 
+主对照只优化 Planner，固定 Executor 的模型、提示词、工具权限、采样策略和预算规则。各环境分别比较整题成功率、环境步数、规划调用次数和双方实际消耗的 token。改变 Executor 的对照单独报告。[研究判断原则](AGENTS.md#研究判断) · [结果口径](experiments/README.md#如何解释结果)
+
+下图是[已实现的单会话协议](src/toolkit/README.md#统一提示词)。Planner 先给整题计划。Executor 自主行动，遇阻时可以求助，收到答复后在同一会话继续。
+
 ```mermaid
 flowchart LR
-  P["Planner · 优化参数"] -->|阶段目标与必要背景| E["固定 Executor · 新阶段新上下文"]
-  E --> T["环境交互"]
+  P["Planner"] -->|初始计划| E["固定 Executor"]
+  E -->|执行动作| T["任务环境"]
   T -->|可见观察| E
-  E -.->|阶段交付或中途求助| P
+  E -.->|求助与证据| P
+  P -.->|保留或修订计划| E
 ```
 
-研究先将多 Harness 调度简化为单个固定 Executor 的串行委派，在多个交互 benchmark 上检验阶段划分、信息交接与求助后的回应。各环境内比较整任务成功率、环境步数、Planner 调用次数及双方的实际 token。已有 ALFWorld 六配置试验的结果与缺评范围见[实验记录](experiments/planner-centered-v2/README.md)。
-
-不预设长时程特异性。按[研究判断原则](AGENTS.md#研究判断)定位真实困难、核查近邻与简单基线，再选择优化方法。研究问题不受现有训练基座或奖励实现限制；研究者可以按问题需要搭建新框架，已有实现仅作背景与复用参考。
-
-研究按“工作假设—构建—评价—修正”循环推进，系统与实验也用于完善问题理解。讨论足以指导本轮实现后，可逆设计允许暂定；需要完整训练闭环才能观察的现象，应由相应系统与实验回答。小规模测试用于回答其能覆盖的问题，不代替学习收益与适用范围的评估，当前安排见[研究工作台](RESEARCH.md#research-process)。
-
-本次投稿的核心贡献应落在 Planner 的训练方法、训练信号或学习效率。选题同时考虑截止前完成证据的可行性，导师要求、投稿日期核查与资源条件统一见[投稿筛选约束](RESEARCH.md#submission-constraints)。
+[当前提案](PROPOSAL.md#阶段委派与反馈协议)进一步设想由 Planner 划分阶段，每个新阶段使用新上下文，环境与已有产物延续。跨会话交接和训练能否改善整题表现仍待验证。选题从任务本身的困难出发，训练与部署需求决定架构选择。[工作假设](PROPOSAL.md#2-研究目标与工作假设) · [已有证据的范围](RESEARCH.md#experiment-context)
 
 ## 怎么用
 
-可用[项目 Docker 工作区](src/toolkit/README.md#环境与数据)运行 Python 实验和研究网站；仓库与产物留在宿主机。也可继续使用本机 Conda 和 Node.js。
+### 启动研究网站
 
-复用 ALFWorld baseline 时，可按同一题号读取 134 个未见游戏、MPO 规划和逐组评分。清洗、冷却判分规则对照沿用相同游戏，并单列 23 道只描述目标状态的题。[本地配对数据](data/alfworld/README.md)
-
-ScienceWorld 核查页覆盖 MPO 测试清单的 211 个 variation，七组共 1,477 条结果。可以比较固定 Executor 收到通用提示、按类型查表的规则或逐题 MPO 规划时的表现，并排核对每题的原生得分、实际指令、动作和环境反馈。[七组核查页](/reviews/scienceworld/analysis.html#family-rules) · [逐题轨迹](/reviews/scienceworld/trajectories.html) · [本地数据](data/sciworld/README.md) · [题型规则实验报告](experiments/sciworld-stage-delegation/family-rules-v1/results.md)
-
-研究网站的维护范围仅包括 PC 端浏览器。
-
-网站采用“看现状 → 阅读提案 → 查阅历史”的阅读入口：总览展示判断、未知、下一步与提案审核状态；当前提案和配套调研独立阅读；旧题卡、编号对照与证据作为历史材料保留。
-
-`RESEARCH.md` 保存当前状态，`PROPOSAL.md` 保存提案正文，`archive/` 保存历史方案。网站直接读取这些 Markdown，开发时内容变化会自动更新。详细证据就近保存在论文或实验目录，不在网站维护第二份研究状态。
-
-首次安装依赖，再启动网站：
+网站只面向 PC 浏览器开发和验收。本机使用 Node.js 22.12 或更新版本，在仓库根目录运行以下命令。首次使用时安装依赖，此后直接运行第二条命令。
 
 ```bash
 npm --prefix web ci --include=dev
 npm --prefix web run dev
 ```
 
-浏览 [http://localhost:5173/](http://localhost:5173/)。
+打开[研究总览](http://localhost:5173/)，先看当前判断、最大未知与下一步。网站直接读取仓库 Markdown，开发时随文档更新。使用容器时，按 [Docker 工作区说明](src/toolkit/README.md#docker-工作区)挂载仓库并启动网站。
 
-实验分析和逐题轨迹与研究网站共用一个服务。开发模式和本地预览都从工作区读取已导出的页面和轨迹。[网页导出说明](src/recipe/stage-delegation/README.md#生成三组审阅网页)
+在[实验记录](http://localhost:5173/experiments)按主题、记录类型或关键词筛选。查论文打开[文献](http://localhost:5173/literature)，查运行说明和模板打开[项目说明](http://localhost:5173/project)。按 `Ctrl+K`（macOS 用 `⌘K`）搜索全站，多词用空格分开。
 
-## 让 Astra 接续研究
+### 核对实验与复用数据
 
-本机 Codex 的默认推理档位已设为 `max`。科研技能随工作区加载。用户级服务 `codex-skill-scopes.service` 会为研究目录中的新 Git 仓库补充本地链接。仓库无需提交技能副本，其他机器须自行配置。
+从[对照与轨迹](experiments/README.md#对照与轨迹)选择分析页，再按题号对读规划、动作和环境反馈。开发服务和本地预览从工作区读取已导出的索引和轨迹。数据和完整轨迹不随 Git 分发，只有仓库源码时可先读实验报告。
 
-先说这次要做什么判断、可以动用哪些资源、怎样才算完成。接续时从[工作台](RESEARCH.md)首屏进入。需要追问原因时，沿链接回到原文、协议、逐题数据或失败轨迹。已有结论可以被新证据推翻。
+| 实验报告 | 本地数据与配对方式 | 页面导出 |
+| --- | --- | --- |
+| [ALFWorld 判分规则与 MPO](experiments/alfworld-stage-delegation/phase-report.md) | [134 个未见游戏](data/alfworld/README.md)，按 `id` 和 `gamefile` 配对 | [六组对照](src/recipe/stage-delegation/README.md#mpo-首条消息对照) |
+| [ScienceWorld 题型规则与 MPO](experiments/sciworld-stage-delegation/family-rules-v1/results.md) | [211 个测试实例](data/sciworld/README.md)，按原始字符串 `id` 配对 | [七组对照](src/recipe/stage-delegation/README.md#七组核查页与配对报告) |
 
-例如，审查现有结果可以直接这样问：
-
-> 我想判断题型规则能否替代逐题规划。只读现有 ScienceWorld 数据，不重跑。独立复算净增量和同题覆盖，找一条最能改变判断的反例。说明哪些结论可以写进组会、哪些还需要新对照。
-
-以科研质量为首要目标时，建议默认用 GPT-6.3 Astra 的 `max`。能多次获得测试、重放或计算反馈，且已明确允许的动作和停止条件时，可切换到 Persistent。把有独立材料的核查交给不同会话时，指定一处汇总，避免同时改写同一文件。模式选择不改变实验模型、审批或资源预算。见[选择依据和限制](DISCUSSION.md#科研助手的工作方式)。
-
-<details>
-<summary>技能分工与人工审核</summary>
-
-auto-research 管接续、证据与审核。按任务选用 K-Dense 的科学方法模块和 ARS 的文献、写作或评审模块。英文、工程和范围控制技能各自处理对应问题。项目规则见[默认科研技能](AGENTS.md#默认科研技能)，版本见[研究推进方式](RESEARCH.md#research-process)。
-
-授权内可以连续核查证据和修正错误。若要让助手使用未经逐项审核的中间产出推进后续研究，请明确豁免哪些产出、允许哪些动作和何时结束。批量处理新任务时，可以先一起审一份代表样例。已有授权不重复询问。
-
-</details>
+Python 实验可用 [Conda](src/toolkit/README.md#conda) 或项目 Docker 工作区。`src/toolkit/` 提供[共用组件](src/toolkit/README.md#基础库与-recipe)，`src/recipe/<name>/` 放可运行方案，`experiments/<topic>/` 保存[协议、结果与证据](experiments/README.md#保存方式)。复现旧实验时用对应跑次保存的源码与配置。
 
 <details>
 <summary>网站架构、构建与检查</summary>
 
-网站使用 [React](https://react.dev/)、TypeScript、[Vite](https://vite.dev/guide/) 和 [Ant Design](https://ant.design/components/overview/)。界面采用 [Catppuccin Mocha](https://catppuccin.com/palette/) 深色配色。导航与页面通过 React Router 组织，正文使用 react-markdown、GFM 与 Mermaid 渲染。
-
-| 位置 | 职责 |
-|---|---|
-| `web/src/content/` | 从仓库 Markdown 读取当前状态、提案与历史题卡，组织文档、图片、实验可视化和搜索 |
-| `web/src/App.tsx` | 主题入口与页面路由 |
-| `web/src/layouts/`、`web/src/pages/` | 应用布局与研究页面 |
-| `web/src/components/Markdown.tsx` | 文档阅读、表格、折叠内容、图和站内链接 |
-| `web/src/styles.css` | 阅读排版与响应式布局 |
-
-历史 Dxx 题卡保留原有编号与定位点，不自动列入当前候选。当前内容更新其权威 Markdown，网站不单独保存研究状态。
-
-使用 Node.js 22.12 或更新版本。检查与构建：
+网站使用 React、TypeScript、Vite 和 Ant Design，配色采用 [Catppuccin Mocha](https://catppuccin.com/palette/)。`web/src/content/` 读取文档、图片和搜索内容。`App.tsx` 定义路由，`layouts/` 和 `pages/` 组织页面。`components/Markdown.tsx` 用 react-markdown、GFM 和 Mermaid 渲染正文与图表，样式在 `styles.css`。
 
 ```bash
 npm --prefix web test
+npm --prefix web run test:e2e
 npm --prefix web run build
-```
-
-PC 端浏览器检查使用 `npm --prefix web run test:e2e`。需要本机 Chrome 或 Playwright Chromium，可通过 `CHROMIUM_PATH` 指定浏览器。
-
-产物在 `web/dist/`。本地预览构建结果：
-
-```bash
 npm --prefix web run preview
 ```
 
-浏览 [http://localhost:4173/](http://localhost:4173/)。网站通过本地服务阅读，不再依赖直接打开单个 HTML 文件。对外发布另行确定。
+浏览器测试需要本机 Chrome 或 Playwright Chromium，可用 `CHROMIUM_PATH` 指定浏览器。构建产物在 `web/dist/`，启动预览后访问 [http://localhost:4173/](http://localhost:4173/)。
+
+</details>
+
+## 让 Astra 接续研究
+
+说明要做的判断、可用资源和完成条件。接续时先读[工作台](RESEARCH.md)，再按问题核对原文、协议或轨迹。
+
+> 我想判断题型规则能否替代逐题规划。只读现有 ScienceWorld 数据，不重跑。独立复算净增量和同题覆盖，找一条最能改变判断的反例。说明哪些结论可以写进组会、哪些还需要新对照。
+
+科研质量优先时，建议用 GPT-6.3 Astra 的 `max`。若能反复获得测试、重放或计算反馈，且已明确允许的动作和停止条件，可选 Persistent。多个会话分工时指定一处汇总，避免同时改写同一文件。模式选择不改变实验模型、审核要求或预算。
+
+<details>
+<summary>推理档位的选择依据与限制</summary>
+
+2026-12-12 核对的[发布报告](https://openai.com/index/introducing-gpt-6-3-astra/)中，内部数学题限时最长 24 小时，Persistent 得分高于 max。[Artificial Analysis 评测](https://artificialanalysis.ai/articles/gpt-6-3-astra-new-number-two-intelligence)在 Terminal-Bench-Science 各自的时限下测得 max 得分更高。任务和时限不同，本项目没有同预算的科研任务对照。
+
+[提示指南](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra#prompting-best-practices)和[技能设计经验](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra)供按问题选用技能时参考。[系统卡 §4.1.1.4.1](https://deploymentsafety.openai.com/gpt-6-3-astra/model-safety-and-behavior)记录了遇阻后继续尝试的行为。使用 [Persistent](https://learn.chatgpt.com/docs/long-running-work?surface=app) 时同样遵守[操作边界](AGENTS.md#操作边界)。
+
+</details>
+
+<details>
+<summary>技能配置与人工审核</summary>
+
+本机通过用户服务 `codex-skill-scopes.service` 为研究目录下的新 Git 仓库补充技能链接。技能副本不入库，其他机器需单独配置。[技能分工](AGENTS.md#默认科研技能) · [工作流来源与审核记录](RESEARCH.md#research-process)
+
+授权内可以连续核查和修正。后续研究依赖中间产出时，需审核对应版本。若豁免审核，请明确覆盖的产出、允许的动作和停止条件。批量任务可先共同审阅一份代表样例。
 
 </details>
 
 ## GitHub 与版本记录
 
-| 入口 | 保存什么 |
-|---|---|
-| `RESEARCH.md` | 当前判断、提案审核状态、缺口与下一步 |
-| `DISCUSSION.md` | 按主题持续更新的讨论、假设与候选对照 |
-| `PROPOSAL.md` | 当前关注的提案正文 |
-| [`papers/`](papers/README.md) | 核查过的文献与专题笔记。外部调研原件与证据矩阵保留在本地 `investigation-report/`，从相关讨论引用 |
-| [`experiments/`](experiments/README.md) | 按问题组织协议、结果、轨迹和原始产物入口 |
-| `data/`、`src/` | 数据说明与复用入口、[工具集和可运行方案](src/toolkit/README.md#基础库与-recipe) |
-| `archive/` | 历史方案、题卡、证据与决定 |
-| Milestone / Issue | 阶段与任务范围、依赖、预算和验收 |
-| 分支 / commit / PR | 有范围的变更与个人检查记录 |
-| tag / Release | 按需固定复现或投稿版本 |
+研究判断与授权记在工作台，提案正文只维护 [PROPOSAL.md](PROPOSAL.md) 最新版，旧版归入 `archive/`。文献核查见[论文笔记](papers/README.md#保存方式)。[外部调研原件和证据矩阵](papers/README.md)保留在本地。
 
-通过链接关联，不重复维护待办。Issue 关闭或 PR 合并不代表假设成立。日常讨论和小修无需逐项创建任务。
+| 入口 | 记录内容 |
+| --- | --- |
+| Milestone / Issue | 阶段、任务范围、依赖、预算和验收条件。尚无 Issue 时可暂存工作台，建好后移交任务范围与验收。 |
+| 分支 / commit / PR | 变更范围与个人检查结果。关联对应任务和研究记录。 |
+| tag / Release | 按需固定复现或投稿版本。 |
+
+日常讨论和小修无需逐项建 Issue。任务关闭或 PR 合并不代表研究假设成立。仓库计划保持私有，对外分享与公开代码的范围由研究者决定。
 
 <details>
 <summary>版本规则与当前配置</summary>
 
-Codex 创建的分支默认使用 `codex/` 前缀。提交信息用 `<type>(<scope>): <description>`。PR 用 `Refs #编号` 关联任务，全部验收完成后才用 `Closes #编号`。交付与审核的版本追踪使用 Git，具体约定见 [助手规范](AGENTS.md#记录与-github)。
+Codex 分支默认使用 `codex/` 前缀。提交信息用 `<type>(<scope>): <description>`，允许的类型见[记录与 GitHub](AGENTS.md#记录与-github)。PR 用 `Refs #编号` 关联任务，全部验收完成后才用 `Closes #编号`。
 
-模板：[研究任务](.github/ISSUE_TEMPLATE/research-task.yml)、[PR](.github/pull_request_template.md)。尚无 Issue 的任务卡暂存在研究工作台，建立 Issue 后迁移任务范围与验收。
-
-创建远端任务、提交、推送、创建或合并 PR、发布 tag / Release，按用户明确授权的范围执行。范围内连续推进，无需逐步重复确认。高成本实验仍须预算与授权。助手规范见 [AGENTS.md](AGENTS.md)。
-
-</details>
-
-<details>
-<summary>固定边界与已有基础</summary>
-
-主对照固定 Executor 的模型、prompt、工具权限、采样策略和预算规则。实际轨迹与调用次数可以不同，差异须计入成本。改变 Executor 的对照单独报告。
-
-已有基础由研究者提供，代码和结果尚未迁入或核验：
-
-既有研究关注 planning hallucination、error accumulation、reward shaping 和 credit assignment。
-
-| 内容 | 起始基础 |
-|---|---|
-| 架构 | Planner 一次生成 full-plan，固定 Executor 执行 |
-| 训练 | 已探索 SFT→GRPO，奖励含 `r_exec` 与 `r_fmt`；研究者确认 `r_exec` 只按任务完成结果计算，不包含 ECGR 或有／无计划比较，原讨论见[历史 D03](archive/pre-v04/RESEARCH.md#d03) |
-| 技术栈 | VeRL、verl-agent、vLLM |
-| 环境 | ALFWorld、SciWorld、WebShop |
-| 资源偏好 | 优先 1.5B～13B；实际硬件与预算在实验前核对 |
-
-这些基础本身不构成新贡献。工具、memory、reflection 和重规划按问题需要引入。
-
-本仓库计划保持 Private。对外分享和公开代码的范围由研究者决定。
+创建远端任务、提交、推送、创建或合并 PR、发布 tag 或 Release 均需明确授权。高成本实验还需确认预算。[操作边界](AGENTS.md#操作边界) · [研究任务](.github/ISSUE_TEMPLATE/research-task.yml) · [PR 模板](.github/pull_request_template.md)
 
 </details>
