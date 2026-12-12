@@ -179,6 +179,39 @@ test('opens original tool arguments and filters selected comparison groups', asy
   await expect(toolArm).not.toBeChecked();
   await expect(controlArm).toBeChecked();
   await expect(task.locator('option')).toHaveText(['#2 · find the bowl']);
+
+  const collection = '/experiments?topic=alfworld-stage-delegation';
+  await page.goto(collection);
+  await page.locator('.review-links a[href*="alfworld-channels/analysis"]').click();
+  await expect(page.locator('.site-navigation [aria-current]')).toHaveText('实验记录');
+  await page.locator('.review-jumps a[href="#tasks"]').click();
+  await page.getByRole('searchbox', { name: '任务搜索' }).fill('apple');
+  await page.getByRole('link', { name: '#0 heat the apple' }).click();
+  await expect(lanes).toHaveCount(3);
+  await page.getByRole('link', { name: '修订 E5' }).click();
+  await expect(page.locator('#replan-tool-event-5')).toBeFocused();
+  await page.reload();
+  await expect(page.locator('#replan-tool-event-5')).toBeFocused();
+  const group = page.locator('#lane-replan-tool');
+  const bar = await page.locator('.page-trail').boundingBox();
+  expect((await group.boundingBox())!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height);
+  await page.getByRole('link', { name: '返回逐题结果' }).click();
+  await expect(page.getByRole('searchbox', { name: '任务搜索' })).toHaveValue('apple');
+  await expect(page.getByRole('heading', { name: '逐题结果' })).toBeInViewport();
+  await page.getByRole('link', { name: '返回实验记录' }).click();
+  await expect(page).toHaveURL(collection);
+});
+
+test('keeps the way back when local review data is missing', async ({ page }) => {
+  await page.route('**/data/index.json', route => route.fulfill({ status: 404 }));
+  await page.goto('/reviews/alfworld-mpo/analysis.html');
+  await expect(page.getByRole('alert')).toContainText('无法读取这批运行数据');
+  await expect(page.locator('.review-jumps')).toBeHidden();
+  await page.getByRole('link', { name: '查看数据导出说明' }).click();
+  await expect(page.getByRole('heading', { name: '离线核查与网页导出' })).toBeInViewport();
+  await page.getByRole('link', { name: '返回对照分析' }).click();
+  await page.getByRole('link', { name: '返回实验记录' }).click();
+  await expect(page).toHaveURL('/experiments');
 });
 
 test('counts the KEEP continuation in the main results and preserves original attempts', async ({ page }) => {
