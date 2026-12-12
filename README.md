@@ -49,34 +49,24 @@ npm --prefix web run dev
 
 实验分析和逐题轨迹与研究网站共用一个服务。开发模式和本地预览都从工作区读取已导出的页面和轨迹。[网页导出说明](src/recipe/stage-delegation/README.md#生成三组审阅网页)
 
-<details>
-<summary>文档的读者与写法</summary>
+## 让 Astra 接续研究
 
-| 读者 | 材料 | 写法 |
-|---|---|---|
-| 智能体 | `AGENTS.md` 与局部指令 | 精简的动作、约束、路径和判断条件，背景用链接 |
-| 你 | 概览、README、论文笔记、实验报告、Issue / PR | 先讲判断，再解释依据与限制。图表帮助理解，细节按需展开 |
+本机 Codex 的默认推理档位已设为 `max`。科研技能随工作区加载。用户级服务 `codex-skill-scopes.service` 会为研究目录中的新 Git 仓库补充本地链接。仓库无需提交技能副本，其他机器须自行配置。
 
-智能体文档结合 Simple English、Ponytail 和 Stop-that-shit：表达直接，改动完整且精简，守住任务范围与必要保证。
+先说这次要做什么判断、可以动用哪些资源、怎样才算完成。接续时从[工作台](RESEARCH.md)首屏进入。需要追问原因时，沿链接回到原文、协议、逐题数据或失败轨迹。已有结论可以被新证据推翻。
 
-`RESEARCH.md` 同时用于你的阅读与智能体接续，保持一份内容源。简洁不等于省略必要解释，也不能改变证据条件和“可能／建议／必须”的强度。
+例如，审查现有结果可以直接这样问：
 
-每次修改都核对所有文档并同步受影响的内容、状态与入口，维护规则见 [AGENTS.md](AGENTS.md#记录与-github)。
+> 我想判断题型规则能否替代逐题规划。只读现有 ScienceWorld 数据，不重跑。独立复算净增量和同题覆盖，找一条最能改变判断的反例。说明哪些结论可以写进组会、哪些还需要新对照。
 
-</details>
+以科研质量为首要目标时，建议默认用 GPT-6.3 Astra 的 `max`。能多次获得测试、重放或计算反馈，且已明确允许的动作和停止条件时，可切换到 Persistent。把有独立材料的核查交给不同会话时，指定一处汇总，避免同时改写同一文件。模式选择不改变实验模型、审批或资源预算。见[选择依据和限制](DISCUSSION.md#科研助手的工作方式)。
 
 <details>
-<summary>默认科研技能如何参与研究</summary>
+<summary>技能分工与人工审核</summary>
 
-本项目默认结合 auto-research、Scientific Agent Skills（K-Dense）和 Academic Research Skills（ARS）辅助科研。auto-research 组织研究接续与记录，Scientific Agent Skills 支持科学推理、实验与分析，Academic Research Skills 支持问题界定、文献、写作与评审。具体使用约定见 [默认科研技能](AGENTS.md#默认科研技能)。
+auto-research 管接续、证据与审核。按任务选用 K-Dense 的科学方法模块和 ARS 的文献、写作或评审模块。英文、工程和范围控制技能各自处理对应问题。项目规则见[默认科研技能](AGENTS.md#默认科研技能)，版本见[研究推进方式](RESEARCH.md#research-process)。
 
-可以在阅读、讨论选题、设计、执行、分析、写作或评审时，选择当前需要的模块，也可以组合已授权的步骤。已有材料决定入口，无需从头走完所有阶段。
-
-auto-research 的来源、当前版本与默认技能采用决定记录在 [RESEARCH.md](RESEARCH.md#decisions)。研究判断、论文、实验和 GitHub 任务仍保存在原位置，网站展示同一份 Markdown 内容。
-
-在真实任务中发现流程问题时，记录问题及影响，尝试最小改动。行为改进用同一任务、工具和预算比较基线与候选，保留原有正确行为，再决定是否采用。项目内约定与共享工作流分别维护，改进遵循包内的演化流程与实际授权范围。
-
-人工审核与资源预算沿用既有规则。持续使用工作流不表示已批准所有后续研究，也不表示需要为每次讨论新增流程文档。
+授权内可以连续核查证据和修正错误。若要让助手使用未经逐项审核的中间产出推进后续研究，请明确豁免哪些产出、允许哪些动作和何时结束。批量处理新任务时，可以先一起审一份代表样例。已有授权不重复询问。
 
 </details>
 
@@ -121,6 +111,9 @@ npm --prefix web run preview
 | `RESEARCH.md` | 当前判断、提案审核状态、缺口与下一步 |
 | `DISCUSSION.md` | 按主题持续更新的讨论、假设与候选对照 |
 | `PROPOSAL.md` | 当前关注的提案正文 |
+| [`papers/`](papers/README.md) | 核查过的文献与专题笔记。外部调研原件与证据矩阵保留在本地 `investigation-report/`，从相关讨论引用 |
+| [`experiments/`](experiments/README.md) | 按问题组织协议、结果、轨迹和原始产物入口 |
+| `data/`、`src/` | 数据说明与复用入口、[工具集和可运行方案](src/toolkit/README.md#基础库与-recipe) |
 | `archive/` | 历史方案、题卡、证据与决定 |
 | Milestone / Issue | 阶段与任务范围、依赖、预算和验收 |
 | 分支 / commit / PR | 有范围的变更与个人检查记录 |
@@ -133,7 +126,7 @@ npm --prefix web run preview
 
 Codex 创建的分支默认使用 `codex/` 前缀。提交信息用 `<type>(<scope>): <description>`。PR 用 `Refs #编号` 关联任务，全部验收完成后才用 `Closes #编号`。交付与审核的版本追踪使用 Git，具体约定见 [助手规范](AGENTS.md#记录与-github)。
 
-模板：[研究任务](.github/ISSUE_TEMPLATE/research-task.yml)、[PR](.github/pull_request_template.md)。当前尚未配置 Git remote；现有任务卡暂存在研究工作台，建立 Issue 后迁移任务范围与验收。
+模板：[研究任务](.github/ISSUE_TEMPLATE/research-task.yml)、[PR](.github/pull_request_template.md)。尚无 Issue 的任务卡暂存在研究工作台，建立 Issue 后迁移任务范围与验收。
 
 创建远端任务、提交、推送、创建或合并 PR、发布 tag / Release，按用户明确授权的范围执行。范围内连续推进，无需逐步重复确认。高成本实验仍须预算与授权。助手规范见 [AGENTS.md](AGENTS.md)。
 

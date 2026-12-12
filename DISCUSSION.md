@@ -2,6 +2,24 @@
 
 按主题持续更新。这里整理问题、工作假设和候选对照。已确认的研究状态与决定见[研究工作台](RESEARCH.md)，实验结果见[实验目录](experiments/README.md)。
 
+| 要追问的问题 | 讨论入口 |
+| --- | --- |
+| 执行者从计划中得到什么？ | [强模型与独立规划](#强模型是否需要独立-planner) · [规划多样性](#规划多样性与执行评价) |
+| 反馈怎么转成学习信号？ | [单会话后训练](#单会话协议下的-planner-后训练) |
+| 对照究竟改变了什么？ | [两种架构](#两种规划架构下的-planner-优化) · [内置推理](#模型内置推理与显式思考) · [接口与评分](#四框架接口与评分口径) |
+| 怎样接续与复核？ | [科研助手的工作方式](#科研助手的工作方式) · [历史协议审核清单](#全面审核清单) |
+
+## 科研助手的工作方式
+
+让 GPT-6.3 Astra 独立核对可疑的判断，同时明确它能用的证据、资源和停止条件。用户决定研究方向、审核与预算。助手可以指出前提有误，也可以在授权内换方法完成验证。以下依据核对至 2026-12-12。
+
+- [6.3 提示指南](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra#prompting-best-practices)建议保留实际依赖的规范，逐项检验通用指令。结合[技能设计经验](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra)，本项目把专门要求放在证据所在目录，按问题选技能。旧版与新版项目规则尚无等预算科研对照。
+- [OpenAI 研究团队的访谈与统计](https://openai.com/index/research-acceleration-jagged-frontier/)显示，不同工作上的表现差异很大。它涉及前代模型和内部任务，不能直接预测本项目收益。对新评测，先审一个样例可以及早发现错误口径。对已有协议，助手可连续完成获准的复算和反例核查。
+- [发布报告的持续模式实验](https://openai.com/index/introducing-gpt-6-3-astra/)中，最长 24 小时的内部数学题得分从 max 的 67.3% 提高到 78.5%。[Artificial Analysis](https://artificialanalysis.ai/articles/gpt-6-3-astra-new-number-two-intelligence) 在各测试时限内测得 Terminal-Bench-Science 的 max 为 83%，持续模式为 79%。两项任务与时限不同。优先试用 max 做判断，有多轮可验证反馈时试用 [Persistent](https://learn.chatgpt.com/docs/long-running-work?surface=app)。
+- [系统卡 §4.1.1.4.1](https://deploymentsafety.openai.com/gpt-6-3-astra/model-safety-and-behavior)记录了遇到阻碍时更倾向于继续尝试的现象，其中包括本应请示的情形。原有资源、审核和远端操作边界继续有效。
+
+本地 auto-research 的 W026 用两个独立会话各做三项合成任务，再由另一会话盲审。两版都保留人工审核、辨认出被总分掩盖的反例，并把失联作业保留为未知。新版有一组净差留给读者推算。项目因此明确[分母和净差的报告要求](experiments/README.md#如何解释结果)。这次只检查了技能入口，未比较推理档位。下一次真实复盘要看助手能否直接给出各分母、反例和结论边界，减少研究者补算与纠错。[版本与证据位置](RESEARCH.md#research-process)
+
 ## 全面审核清单
 
 这份清单始于 11 月的协议复盘。当前研究方向以[提案](PROPOSAL.md)为准。本文集中维护清单，不另建平行待办。A 表记录已有材料的审核，D 表记录尚未决定的问题，R 表保留需要经验或资源证据回答的研究问题；编号沿用或续编，不表示处理优先级。列入清单不等于已经选定答案或批准执行。
