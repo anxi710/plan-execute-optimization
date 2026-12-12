@@ -1,6 +1,10 @@
 # PC 历史轨迹中的结束建议
 
-正式 ALFWorld 测试中，Planner 在环境终止前主动建议结束共 **3 次，原生得分均为 0**。另有 118 次发生在环境终止之后，提示词已要求模型输出 `finish`。前者能检验模型在仍可执行时是否误停；后者只能检验它对既有终局的解释。以下编号对应原始 JSON 的 `event_id`。“阅读任务”链接适用于已通过本地服务打开的 ALFWorld 结果页，原始 JSON 可直接在本机读取。
+旧四配置 ALFWorld 测试中，Planner 在环境仍可执行时主动建议结束 3 次，原生得分均为 0。另有 118 次发生在环境终止后，此时提示已要求输出 `finish`，只能核对模型对既有终局的解释。
+
+后续协议撤回终局复核要求，原调用成本保留。[变更依据](README.md#协议变更与撤回项) · [后续停止规则](../planner-centered-v2/README.md#六配置的运行协议)
+
+下文编号对应原始 JSON 的 `event_id`。“阅读任务”需先[启动本地结果页](README.md#完整测试集评测)，原始 JSON 可直接在本机读取。
 
 ## 环境仍可执行时的三条建议
 
@@ -34,7 +38,7 @@
 
 三个环境的正式记录中有 233 条出现 `execution_feedback.return_reason=task_finish`，其中 186 条获得协议接受的收尾建议。其余 47 条里，29 条当时已用完 Planner 额度，3 条收尾请求遇到限流，8 条返回了协议不支持的决定，7 条写了 `finish` 却引用了不存在的证据编号。后两类在日志中有 `decision_error`。另逐条检查了这 919 份轨迹中 Planner 原始回复的显式 `"decision":"finish"` 字段。终局前仅命中上述三次；七条写出该字段而未获接受的回复都在终局后。
 
-ALFWorld 每个模型、任务、架构只取最终合并清单的当前记录。ScienceWorld 两份快照按 `workspace_id` 去重，重合的 43 条事件和结果一致。另查各正式目录 `attempts/` 的 PC 归档，按工作区去重后 557 条，未见已接受的结束建议。开发验收另计，[live-02](runs/live-02/pc.json) 有一次终局后 `finish`，开发集 [benchmark-01](runs/benchmark-01/manifest.json) 有两次，均为原生满分；[live-01](runs/live-01/pc.json) 的委派因格式错误被拒绝。原始运行文件取自本地 `runs/`。
+ALFWorld 每个模型、任务、架构只取最终合并清单中保留的记录。ScienceWorld 两份快照按 `workspace_id` 去重，重合的 43 条事件和结果一致。另查各正式目录 `attempts/` 的 PC 归档，按工作区去重后 557 条，未见已接受的结束建议。开发验收另计，[live-02](runs/live-02/pc.json) 有一次终局后 `finish`，开发集 [benchmark-01](runs/benchmark-01/manifest.json) 有两次，均为原生满分；[live-01](runs/live-01/pc.json) 的委派因格式错误被拒绝。原始运行文件取自本地 `runs/`。
 
 ## 逐条审核索引
 

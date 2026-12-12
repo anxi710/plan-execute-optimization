@@ -1,6 +1,6 @@
 # 同任务战略采样 Recipe
 
-对照同一初态下的独立规划采样与提示探索其他路线。Recipe 负责 A/B 条件、候选选择、重复次数和分析口径。模型、任务加载、Executor 提示、环境执行和轨迹记录复用 toolkit。[基础库与复用规则](../../toolkit/README.md#基础库与-recipe) · [首轮实验结果](../../../experiments/strategy-sampling/README.md)
+在同一 ALFWorld 初态比较独立采样与提示探索其他路线，再由固定 Executor 检查执行分岔。[首轮实验](../../../experiments/strategy-sampling/README.md)已结束。首轮 Executor 使用一条示例，当前实现不再加载示例。新实验须换目录，复现首轮用[原运行记录和对应源码](../../../experiments/strategy-sampling/README.md#运行与产物)。
 
 首轮 A/B 的 Planner 回复包括 `<route>` 和 `<plan>`，B 组用前序 `<route>` 构造下一次请求。`sample.py` 保留此次对照的提示和解析供历史复现。重新使用这套专用提示须取得明确授权。统一 Planner 模板的输出约定为 `<plan>`，采用它做同类采样时需要先确定路线摘要的来源。[统一提示词](../../toolkit/README.md#统一提示词)
 
@@ -19,26 +19,34 @@
 
 ## 运行
 
-当前 Executor 不再加载示例。用当前 Recipe 执行时，请使用新运行目录，不要续跑首轮。复现首轮请参考[原运行记录](../../../experiments/strategy-sampling/README.md#运行与产物)。
+从仓库根目录使用 [`planner-eval` 或项目容器](../../toolkit/README.md#环境与数据)。`sample.py` 和 `execute.py` 会调用模型，先确认授权与预算。`analyze.py` 只处理本地记录。
 
-使用 `planner-eval` Conda 环境或项目 Docker 工作区，并准备 ALFWorld 数据。[环境与数据准备](../../toolkit/README.md#环境与数据)
+### 配置与输入
 
-在本方案的 [`config.yaml`](config.yaml) 设置 `run_dir` 和 `data_dir`。采样、执行和分析参数由本方案维护。运行时，`toolkit` 下的字段覆盖[基础库默认值](../../toolkit/config.yaml)中同名字段，不改写公共文件。例如，`toolkit.environments.alfworld.max_steps` 只调整本方案的 ALFWorld 步数上限，采样提示与实际执行都使用它。
+在 [`config.yaml`](config.yaml) 或用 `--config` 指定的配置中设置新 `run_dir` 和 ALFWorld `data_dir`，命令行同名参数优先。运行和数据路径相对于工作目录，指令路径相对于 `src/`。`toolkit` 覆盖[基础库默认值](../../toolkit/config.yaml)，例如 `toolkit.environments.alfworld.max_steps` 同时影响采样提示和执行上限。
 
-三条命令均支持 `--config` 指定另一份方案配置，原命令行参数仍可覆盖对应值。运行和数据目录的相对路径基于当前工作目录，执行指令的相对路径基于 `src/`。
+| 阶段 | 运行目录中的输入 | 输出 |
+| --- | --- | --- |
+| `sample.py` | `tasks.jsonl` 中的任务 | `plans/`、`planner_settings.json` |
+| `analyze.py blind` | 每题 A、B 全部候选 | `blinded/`、`blind_index.jsonl` |
+| `analyze.py queue` | `labels/*.json`、`controls.jsonl` 和盲审索引 | `coverage.json`、`execution_queue.jsonl` |
+| `execute.py` | 执行队列、`gamefiles.jsonl` 和环境数据 | `executions/` |
+| `analyze.py report` | 执行设置、队列和采样轨迹 | `execution_summary.json` |
 
-运行目录需包含 `tasks.jsonl`、`controls.jsonl` 和 `gamefiles.jsonl`。`planner.api_base`、`planner.api_key` 覆盖 Toolkit 的 Planner 连接默认值，`toolkit.executor` 覆盖 Executor 默认值。`api_key` 为空时，采样和执行待运行样本读取通用环境变量 `OPENAI_API_KEY`。本机网关可直接配置普通字符串 key；真实密钥留在环境变量或未跟踪的本地配置中。运行设置不保存 key。[Toolkit 依赖与离线检查](../../toolkit/README.md#使用与检查)
+`planner.api_base`、`planner.api_key` 配置采样连接，`toolkit.executor` 配置执行连接。`api_key` 为空时使用 `OPENAI_API_KEY`。真实密钥只放在进程环境或未跟踪的本地配置中。请求字段见[模型推理设置](../../toolkit/README.md#模型推理设置与输出)。续跑严格核对设置，旧字段与指令路径不会自动迁移。
 
-两个角色统一使用 `thinking` 和 `reasoning_effort`。`thinking: disabled` 发送 `thinking: {type: disabled}`；`reasoning_effort: none` 发送同名请求字段。`null` 表示省略该字段，不能视为关闭内置思考。按所用接口选择字段：当前 [DeepSeek 直连](https://api-docs.deepseek.com/guides/thinking_mode/)配置保留 `thinking: disabled`，[同济接口](https://agi.tongji.edu.cn/docs/reasoning)使用 `reasoning_effort: none`。客户端不识别供应商或自动转换字段。续跑严格比较当前设置与运行记录，不转换旧字段或接受指令路径迁移；历史记录保留，复现须检出对应源码版本。
+### 采样与盲审
 
-从仓库根目录启动采样和盲审材料生成。`--samples` 可限制本次采样的槽位数；盲审仍要求达到 YAML 中设置的完整数量。
+`--samples` 可限制本次每组的采样数。生成盲审材料前须补齐配置指定的所有候选。
 
 ```bash
 python src/recipe/strategy-sampling/sample.py
 python src/recipe/strategy-sampling/analyze.py blind
 ```
 
-将路线标注放入 `labels/`，再生成执行队列、执行计划并汇总结果。盲审和汇总分别使用运行记录中设定的每组候选数与每份计划执行次数。续跑要求设置与该运行的记录一致。
+只按 `blinded/` 中的计划标注路线。每个 `labels/*.json` 存一个数组，每份有效计划对应一条含 `blind_id` 和 `route` 的记录。无明确路线标为 `uncertain`。缺少、重复或多余的编号都会阻止生成队列。
+
+### 执行与汇总
 
 ```bash
 python src/recipe/strategy-sampling/analyze.py queue
@@ -46,8 +54,4 @@ python src/recipe/strategy-sampling/execute.py
 python src/recipe/strategy-sampling/analyze.py report
 ```
 
-离线集成检查使用模型和环境替身。
-
-```bash
-PYTHONPATH=src python -m unittest discover -s src/recipe/strategy-sampling/tests -q
-```
+盲审和汇总使用各运行记录中的实际采样次数。[离线集成检查](../../toolkit/README.md#使用与检查)使用模拟模型和环境。

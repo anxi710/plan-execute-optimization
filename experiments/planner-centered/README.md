@@ -1,10 +1,26 @@
 # 规划框架实验与验收
 
+本目录的四框架评测和早期六配置验收均已结束。ALFWorld 四模型、四框架在 134 题上取得 2,144 条原生评分，WebShop 和 ScienceWorld 只保留部分结果。后续 [Planner-Centered v2](../planner-centered-v2/README.md)使用 `two-phase-v3`，独立计分。
+
+| 目的 | 历史证据 |
+| --- | --- |
+| 核对各环境的得分与缺评 | [完整测试集评测](#完整测试集评测) · [旧四配置的单题验收](#旧四配置实验) · [提前结束建议](finish-advice.md) |
+| 核对协议变更 | [原生工具](#六配置原生工具协议) · [两阶段 v1](#two-phase-v1-实机验收) · [v2 的上下文与预算](protocol-design.md#状态预算与版本边界) |
+
+旧轨迹依赖当时的运行器和导出器。重现时使用各批次的[源码与补丁](#证据与版本)，本地查看页和数据需一并保留。
+
 ## 两阶段运行协议
 
-本目录保留旧四配置、`native-tools-v1` 与两阶段早期版本的历史证据。当前新实验为 [planner-centered-v2](../planner-centered-v2/README.md)，采用 `two-phase-v3`，旧成绩不导入新实验。
+### 协议变更与撤回项
 
-当前运行、导出与报告代码不再兼容本目录旧协议。重现或重新生成历史产物需检出对应运行当时的代码与补丁。下文按原始运行解释各版本、预算、设置与结果。
+| 原问题 | 处理与适用版本 |
+| --- | --- |
+| 谁推进任务，何时交还控制权（Q1、Q2、P1、P4、P8、P9） | 旧四配置中的 PE-D 和 PC 按固定间隔回调。从 `native-tools-v1` 切到两阶段协议后，运行器直接取得初始计划。PE-D 由 Executor 按需调用 `request_plan`，PC 由运行器在每个非终局动作后调用 Planner。F／S 表示规划覆盖范围。PE-D-S 可以直接完成整题。 |
+| 换阶段后还看得到什么（Q3、P2、P7、P12） | 早期按子计划重置短窗口并截取旧证据，`two-phase-v2` 恢复完整可见交互，观察单独连续编号。题面保留全部要求，去掉重复的任务行和独立 Hard constraints。[v2 上下文](protocol-design.md#状态预算与版本边界) |
+| 什么能证明完成（P3、P5、P6、P11、P14） | [三次提前结束建议](finish-advice.md)均为原生零分。阶段判断、空的 `remaining_work` 和执行者声明都不能裁定终局。v1 实跑含终局后的只读复核，研究者后来撤回此要求。旧成本保留。[v3 停止规则](../planner-centered-v2/README.md#六配置的运行协议) |
+| 如何解析与交付（Q4、P10、P13） | 两阶段协议由运行器解析 JSON 并交付当前指导。旧 `soft_guidance` 在不同配置下用途不同，不能统一统计。`two-phase-v3` 后期接受单个对象外的完整代码围栏，其他扩展解析未定。[解析复验](../planner-centered-v2/README.md#完整-json-围栏容忍后的复验) |
+
+[当时的四个运行问题](https://github.com/anxi710/plan-execute-optimization/blob/2be27624f05e6c658f2a0a80fa0167d46ab7b095/DISCUSSION.md#四个运行问题) · [P1–P14 逐项答复](https://github.com/anxi710/plan-execute-optimization/blob/2be27624f05e6c658f2a0a80fa0167d46ab7b095/DISCUSSION.md#审查页-p1p14-的回应) · [两阶段协议快照](protocol-design.md)
 
 ### two-phase-v1 实机验收
 
@@ -23,11 +39,11 @@
 | PC-S | 1 | 4 | 5 | 4 | 8,575 |
 | PC-F | 1 | 4 | 6 | 4 | ≥ 9,405 |
 
-六组累计 24 个环境步、42 次模型请求尝试，41 次返回用量，总 token 至少 38,786。PC-F 首次 Planner 请求超时、零环境步；只恢复该配置一次，原始尝试[单独归档](runs/two-phase-magpie-dev2-campus/attempts/m5-t2-pc-f/attempt-000001.json)，其余五组未重跑。模型调用累计等待约 394.9 秒，清单墙钟跨度约 7 分 10 秒，含恢复间隔。若计入下述首轮 6 次网络拒绝和额外 1 次连接诊断，本次联调共 49 次模型请求尝试；另有两次无模型 `look` 后端检查，不计入六组任务步。服务端用量仍报告非零推理 token，不能仅据请求 `none` 认定推理关闭。[推理开关边界](../../DISCUSSION.md#模型内置推理与显式思考)
+六组累计 24 个环境步、42 次模型请求尝试，41 次返回用量，总 token 至少 38,786。PC-F 首次 Planner 请求超时、零环境步；只恢复该配置一次，原始尝试[单独归档](runs/two-phase-magpie-dev2-campus/attempts/m5-t2-pc-f/attempt-000001.json)，其余五组未重跑。模型调用累计等待约 394.9 秒，清单墙钟跨度约 7 分 10 秒，含恢复间隔。若计入下述首轮 6 次网络拒绝和额外 1 次连接诊断，本次联调共 49 次模型请求尝试；另有两次无模型 `look` 后端检查，不计入六组任务步。服务端用量仍报告非零推理 token，不能仅据请求 `none` 认定推理关闭。[推理字段与实际用量](../../src/toolkit/README.md#模型推理设置与输出)
 
 真实轨迹确认：非 EO 均先直接取得初始 JSON 计划；只有 PE-D 的 Executor 注册 `request_plan`。PE-D-F 没有在线求助，其在线复核或修订分支仍未实机验收；PE-D-S 在找到、拿起遥控器后分别求助，工具结果均按 ID 配对。PC-S 换阶段三次；PC-F 按阶段 1 → 2 → 3 → 保持 3 运行，双方均无模型工具调用；两组最终都在环境终局后做一次只读收尾。
 
-PE-D-S 的第三份子计划仅要求移动到沙发；Executor 到达后直接放置，没有再次求助。放置前事件 22、23 只有场景、动作菜单和普通反馈，没有任务完成标志；事件 24 的公开说明判断可以直接完成任务，实际放置后的事件 25、26 才出现终局。研究者接受这条最终轨迹，理由是 Executor 驱动整任务，无需为阶段形式追加不必要的规划。按研究者最新说明，工具文档保持原样，不加入强制阶段边界，也不再把该样本列为待修复缺口。该现象的成因仍未由单条轨迹分离，未为此改提示或追加试验。[上下文与格式审阅](../../DISCUSSION.md#实机轨迹审阅上下文与输出格式)
+PE-D-S 的第三份子计划仅要求移动到沙发；Executor 到达后直接放置，没有再次求助。放置前事件 22、23 只有场景、动作菜单和普通反馈，没有任务完成标志；事件 24 的公开说明判断可以直接完成任务，实际放置后的事件 25、26 才出现终局。研究者接受这条最终轨迹，理由是 Executor 驱动整任务，无需为阶段形式追加不必要的规划。按研究者最新说明，工具文档保持原样，不加入强制阶段边界，也不再把该样本列为待修复缺口。该现象的成因仍未由单条轨迹分离，未为此改提示或追加试验。[上下文与格式变更](#协议变更与撤回项)
 
 本次实际解释器为 `plan-test` 的 Python 3.11.16，ALFWorld **0.3.5**、TextWorld 1.7.0，源码为未提交的工作区修改。环境初始化改为直接构造支持的 `AlfredTWEnv`；现有真实后端检查通过重复加载和动作派发。旧批次记录 ALFWorld 0.4.2、12 步上限，因此本次仅验收新流程，不据此比较新旧协议的效果或成本优势。
 
@@ -37,7 +53,7 @@ PE-D-S 的第三份子计划仅要求移动到沙发；Executor 到达后直接�
 
 ## 六配置原生工具协议
 
-本节保留旧 `native-tools-v1` 工具协议的接口验收。下列数据和轨迹对应当时版本，不改写为当前两阶段流程。[定义与历史边界](../../DISCUSSION.md#function-tool-的定义与执行绑定)
+本节保留旧 `native-tools-v1` 工具协议的接口验收。工具调用与后续两阶段流程的区别见[协议变更](#协议变更与撤回项)。[工具定义与交付](protocol-design.md#规划交付与真实工具调用)
 
 关闭 FlClash TUN 后，Magpie 恢复调用 `tongji/DeepSeek-V4.1-Flash`。EO、PE-S、PE-D-F/S 和 PC-F/S 分别从同一 ALFWorld `dev/2` 游戏初态执行「把遥控器放在沙发上」，共用 12 个真实环境步上限。六组均收到原生终局，奖励均为 1。六组正式记录合计 25 次环境派发、41 次模型请求、41,367 个 API 报告 token。[六组可视化轨迹](runs/native-tools-magpie-dev2/alfworld.html) · [正式清单](runs/native-tools-magpie-dev2/manifest.json) · [实施与验收条件](protocol-design.md)
 
@@ -56,9 +72,9 @@ PC-S 三次换段；PC-F 保持第一阶段一次，再从阶段 1 推进到 2�
 
 ## 旧四配置实验
 
-[实施前协议快照](protocol-review.html)按架构展示旧协议的交付关系与字段。共用返回规则、对照及审查点独立展示。[18 项讨论](../../DISCUSSION.md#规划覆盖范围与控制权)保留修改依据，[旧实验结束建议](finish-advice.md)可逐条核对原话、环境证据、停止原因及分数。
+[实施前协议快照](protocol-review.html)按架构展示旧协议的交付关系与字段。共用返回规则、对照及审查点独立展示。[协议变更与撤回项](#协议变更与撤回项)保留修改依据，[旧实验结束建议](finish-advice.md)可逐条核对原话、环境证据、停止原因及分数。
 
-[打开 ALFWorld 完整结果页](alfworld.html)：集中查看最新 134 个测试任务、四模型与四框架的 2,144 条有效评分，以及可选择、可对比的交互轨迹。下文保留单任务接口验收、各套评测范围与原始证据。
+[ALFWorld 完整结果页](alfworld.html)用于逐题比较交互轨迹，需按[本地查看说明](#完整测试集评测)同时加载配套数据。
 
 EO、PE-S、PE-D 和 PC 在同一 ALFWorld `dev/2` 初态上各完成一次真实模型运行。四组都在四步后获得环境原生奖励 1。每组保留独立环境，组内延续 Executor 会话与环境状态。使用同济平台的 `DeepSeek-V4.1-Flash`，Planner 与 Executor 的角色设置在各组固定。[打开审查页](audit.html) · [实现与复现](../../src/recipe/planner-centered/README.md)
 
@@ -83,9 +99,9 @@ EO、PE-S、PE-D 和 PC 在同一 ALFWorld `dev/2` 初态上各完成一次真�
 
 `runs/` 为本地证据。审查页内嵌了公开事件与模型响应，可以离线查看。源文件、运行清单和原始 JSON 的链接依赖本地仓库目录。
 
-当前工作区的[框架实现](../../src/toolkit/README.md#四种运行框架)已将任务上下文与日志元数据、运行器技术限制分开。执行额度等限制只由运行器执行和记录，不告知模型。Planner 改用高层规划提示词，Executor 从[环境接口](../../src/toolkit/README.md#统一提示词)获取当前候选动作；候选目录与 Planner 的原始观察分开。历史运行的原始 prompt 保持原样，不按新规则改写。这些协议修改未重跑旧正式比较，也未核验它们对既有结果的影响。
+后续[六配置实现](../planner-centered-v2/README.md#输入规划表示与上下文)将任务上下文与日志元数据、运行器技术限制分开。执行额度等限制只由运行器执行和记录，不告知模型。Planner 改用高层规划提示词，Executor 从[环境接口](../../src/toolkit/README.md#统一提示词)获取当前候选动作；候选目录与 Planner 的原始观察分开。历史运行的原始 prompt 保持原样，不按新规则改写。这些协议修改未重跑旧正式比较，也未核验它们对既有结果的影响。
 
-旧正式 EO 轨迹 `alfworld-test-01/trials/m1-t1-eo.json` 的 event 3 抽样确认：完整请求未附 `Available actions` 列表。后来的接口验收请求与当前离线构造包含动态列表，两类输入不能混为同一版本。本轮仅抽查一条旧正式轨迹，不外推整批，也未补写或重跑历史请求。[证据与当前注入位置](../../DISCUSSION.md#planner-能力说明与动作接口)
+旧正式运行仅抽查了 [EO 轨迹 event 3](runs/alfworld-test-01/trials/m1-t1-eo.json)，请求未附 `Available actions`。后来的 `native-tools-magpie-dev2` 抽查 EO、PC-F、PE-D-S 共 13 次请求，都附有当步列表。[PC-F 事件 11 和 19](runs/native-tools-magpie-dev2/trials/m1-t2-pc-f.json)显示，拿到遥控器后，拿取选项换成检查与放置等动作。旧手写目录还把 `use {o}` 写成了 `toggle {obj} {recep}`。各版本输入不同，未做同条件的菜单效果比较。[候选来源](../../src/toolkit/README.md#统一提示词)
 
 ## 完整测试集评测
 
@@ -94,15 +110,15 @@ ALFWorld 的[独立结果页](alfworld.html)从[原审查页](audit.html)拆出�
 <details>
 <summary>独立结果页的数据与使用</summary>
 
-从仓库根目录启动本地文件服务，打开已生成的页面：
+本地已有 `alfworld.html` 和配套 `alfworld/data/` 时，在仓库根目录启动文件服务。
 
 ```bash
 python -m http.server 4174 --bind 127.0.0.1 --directory experiments/planner-centered
 ```
 
-浏览 [http://localhost:4174/alfworld.html](http://localhost:4174/alfworld.html)，或从同服务下的 [audit.html](http://localhost:4174/audit.html)进入。导出内容在 `alfworld/data/`：摘要覆盖全部 2,144 条最终轨迹，交互数据在选择轨迹后按需读取。需要重新导出时，使用 `069dc70` 的[导出脚本](https://github.com/anxi710/plan-execute-optimization/blob/069dc70/src/recipe/planner-centered/export_alfworld.py)及同版本的前端构建配置。导出只读取现有运行记录。
+打开[完整结果](http://localhost:4174/alfworld.html)或[原审查页](http://localhost:4174/audit.html)。导出内容在 `alfworld/data/`：摘要覆盖全部 2,144 条最终轨迹，交互数据在选择轨迹后按需读取。需要重新导出时，使用 `069dc70` 的[导出脚本](https://github.com/anxi710/plan-execute-optimization/blob/069dc70/src/recipe/planner-centered/export_alfworld.py)及同版本的前端构建配置。导出只读取现有运行记录。
 
-`alfworld.html` 和同目录的 `alfworld/` 配套使用，通过本地服务读取交互数据。原始记录与归档继续保留在 `runs/`，结果页的导出数据不代替原始证据。
+原始记录与归档尝试保存在 `runs/`。
 
 </details>
 

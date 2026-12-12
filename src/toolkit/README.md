@@ -12,7 +12,7 @@
 
 普通 rollout、固定计划生成和阶段委派共用 `prompts/<benchmark>.py` 的角色提示词。阶段委派的初始规划和重规划均先输出 `<think>`，再用 `<plan>` 输出编号步骤。Executor 初始执行和求助后续跑共用同一提示词。调用方可以用 `environments.<benchmark>.instruction_path` 指定 UTF-8 Executor 指令文件。[固定计划执行示例](../recipe/strategy-sampling/README.md#运行)
 
-阶段委派的 Planner system 消息给出角色职责和输出格式。初始规划的 user 消息用 `<task>` 给出题面，用 `<observation>` 给出初始场景。重规划用 `<task>`、`<help_request>` 和 `<evidence>` 给出题面、求助和执行证据，并用 `<previous_plan>` 附上最近一次下发的计划。证据里的动作和观察按发生顺序排列，沿用轨迹中的观察编号。[重规划讨论](../../DISCUSSION.md#完整规划与动态修订)
+阶段委派的 Planner system 消息给出角色职责和输出格式。初始规划的 user 消息用 `<task>` 给出题面，用 `<observation>` 给出初始场景。重规划用 `<task>`、`<help_request>` 和 `<evidence>` 给出题面、求助和执行证据，并用 `<previous_plan>` 附上最近一次下发的计划。证据里的动作和观察按发生顺序排列，沿用轨迹中的观察编号。上次计划可能仍含已完成的动作，Planner 根据证据判断进度。[实机请求与前缀回放](../../experiments/alfworld-stage-delegation/README.md#重规划-user-消息复验)
 
 阶段委派的首条 Executor 用户消息用 `<task>` 给出题面、用 `<plan>` 交付初始计划，用 `<available_actions>` 列出动作候选。有初始场景时，用独立的 `<observation>` 块呈现。动作反馈使用 `<observation>` 和 `<available_actions>`，分别给出观察原文和每行一条的动作候选。
 
@@ -22,7 +22,7 @@ Executor 自行选择具体动作和搜索位置。局部尝试后，若证据�
 
 若原计划可行、问题可通过局部探索解决，或阻塞证据不足，Planner 返回 `<plan>KEEP</plan>`。重规划解析也接受这段原文后恰好多出一个 `</plan>`，两段之间可以有空白。证据支持改变高层路线时，Planner 返回修订后的完整剩余计划。Executor 在同一会话继续。轨迹保存求助渠道、结构化事件、预算和实际发送的 `model_call.messages`。
 
-环境适配器提供动作候选。普通 rollout 在反馈中用 `Available actions` 显示候选。Planner 使用可见观察和执行反馈。
+环境适配器在每次重置和动作后更新候选，供 Executor 选择。普通 rollout 用 `Available actions` 显示候选。Planner 读取公开观察与执行证据，不直接接收动态菜单。
 
 | 后端 | 候选来源 |
 | --- | --- |
@@ -30,19 +30,7 @@ Executor 自行选择具体动作和搜索位置。局部尝试后，若证据�
 | ScienceWorld | 原生 reset/step 的 `info["valid"]`。 |
 | WebShop | 当前页面的 `get_available_actions()`。搜索词由 Executor 给出。 |
 
-ALFWorld 的候选已填入对象名称，并按当前状态筛选。候选表示当前允许的操作。评价时需考虑它对减少接口错误和辅助规划的作用。[动作接口边界](../../DISCUSSION.md#参数实例化状态筛选与-planner-评价)
-
-## 计划提供的能力
-
-| 组件 | 职责 |
-| --- | --- |
-| 提示词与解析 | 提供可复用的 Planner 和 Executor 提示词，明确所需输入和输出格式。 |
-| 模型调用 | 支持限并发请求，返回原始回复、结束原因和 token 用量。 |
-| Agent 执行 | 提供可组合的 Agent 组件和执行循环，支持实验自行编排规划与执行。 |
-| Benchmark 与环境 | 加载指定划分和任务实例，提供环境重置、动作执行与终局反馈接口。 |
-| 文件与日志 | 解析任务和计划文件，保存生效配置、运行状态、轨迹和成本。 |
-
-具体允许使用的提示词、benchmark 和框架逐项确认。实验脚本从中选择组件，定义采样策略、对照条件、预算、重复次数和分析方式。运行时可以按事先定义的策略使用前序结果，例如根据已生成的路线决定下一次采样。[实验目录](../../experiments/README.md)
+ALFWorld 的候选已填入对象名称。[TextWorld 1.7.0](https://github.com/microsoft/TextWorld/blob/1.7.0/textworld/envs/wrappers/tw_inform7.py#L267-L272) 根据[内部状态](https://github.com/microsoft/TextWorld/blob/1.7.0/textworld/generator/game.py#L995-L998)筛选可行动作。列表提供了语法之外的状态信息，动作合法也可能无助于任务。比较不同计划时固定候选生成规则，实际菜单随到达的状态变化。[动作接口边界](../../DISCUSSION.md#参数实例化状态筛选与-planner-评价)
 
 ## 当前实现
 
@@ -59,7 +47,13 @@ ALFWorld 的候选已填入对象名称，并按当前状态筛选。候选表�
 
 ## 四种运行框架
 
-旧六配置的控制器、提示词、矩阵入口和导出脚本保存在 Git 历史中。已生成的报告和轨迹仍可查看。协议、历史源码与复现版本见[六配置实验](../../experiments/planner-centered-v2/README.md#实验标识与范围)。
+旧四框架和后续六配置均已停用，控制器、提示词、矩阵入口和导出器保留在 Git 历史。复现使用对应的源码、协议和配置。[早期协议](../../experiments/planner-centered/README.md#协议变更与撤回项) · [六配置矩阵](../../experiments/planner-centered-v2/README.md#实验标识与范围)
+
+## 模型推理设置与输出
+
+两角色分别配置 `thinking` 和 `reasoning_effort`。[客户端](models/openai.py)把前者写到 `extra_body.thinking.type`，后者用同名字段。值为 `null` 时省略字段，不能据此认定已关闭推理。按对应接口检查实际请求、回复和用量。项目的[同济接口](https://agi.tongji.edu.cn/docs/reasoning)使用 `reasoning_effort: none`，[DeepSeek 直连](https://api-docs.deepseek.com/guides/thinking_mode/)使用 `thinking: disabled`。[默认配置](config.yaml) · [历史用量差异](../../experiments/planner-centered/README.md#two-phase-v1-实机验收)
+
+区分服务端推理字段、模型在正文中生成的 `<think>` 或 `Thought:`，以及旧六配置 JSON 中的 `assessment`。最后一项是对可见状态的判断。核对训练范围时，以实际生成的 token 和损失掩码为准，预填标签和环境观察要与模型输出分开。
 
 ## 输入上下文窗口
 
@@ -74,13 +68,13 @@ ALFWorld 的候选已填入对象名称，并按当前状态筛选。候选表�
 | 部分 | 接口与职责 |
 | --- | --- |
 | 执行会话 | [`RolloutSession`](rollout/session.py) 统一环境初始化、模型调用、同步或异步动作推进和持续执行。返回边界处保留同一环境与对话，供控制策略继续使用。 |
-| 阶段委派 | [`run_stage_delegation()`](frameworks/stage_delegation.py) 决定何时规划、回应求助、切换会话或停止。 |
+| 阶段委派 | [`run_stage_delegation()`](frameworks/stage_delegation.py) 交付初始计划、回应求助，在同一 Executor 会话中继续，直到终局或触发停止条件。 |
 | 批量采样 | [`sample_jobs()`](rollout/batch.py) 负责并发和结果顺序。调用方的 `open_worker` 异步上下文提供单样本执行函数，并管理模型和环境资源。 |
 | 记录输出 | [`rollout/log.py`](rollout/log.py) 处理事件和状态记录。保存回调决定落盘方式，执行会话不依赖文件路径或某一种磁盘格式。 |
 
 `RolloutRunner.run(row, plan, save)` 接收外部生成的固定计划，组合上述执行会话进行固定计划采样；同一计划可独立采样多次。`plan=None` 时执行无计划采样。普通 rollout 的状态轨迹与框架的事件轨迹使用各自的保存和读取接口。
 
-自行组合控制逻辑时，提供环境、异步模型回调和返回边界函数：
+在异步函数中组合控制逻辑。先提供环境 `env`、异步模型回调 `executor` 和决定何时暂停的 `controller`。
 
 ```python
 from toolkit.rollout.session import RolloutSession

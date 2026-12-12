@@ -2,11 +2,11 @@
 
 本文件保留 `two-phase-v2` 及更早方案的形成过程。后续的 `two-phase-v3` 实现及运行结果见 [Planner-Centered v2](../planner-centered-v2/README.md)。下文的字段、预算和兼容路径按快照当时状态解释。
 
-该快照实现采用 `two-phase-v2`，在两阶段控制流上恢复完整交互历史和独立观察编号。环境动作接口、原生求助工具说明和环境已填好名称、按状态筛选的候选列表保持不变；本轮不评估动作接口辅助的收益。[研究讨论](../../DISCUSSION.md#实机轨迹审阅上下文与输出格式) · [实现](https://github.com/anxi710/plan-execute-optimization/blob/6afb80e/src/toolkit/frameworks/runtime.py)
+该快照实现采用 `two-phase-v2`，在两阶段控制流上恢复完整交互历史和独立观察编号。环境动作接口、原生求助工具说明和环境已填好名称、按状态筛选的候选列表保持不变；本轮不评估动作接口辅助的收益。[协议变更记录](README.md#协议变更与撤回项) · [实现](https://github.com/anxi710/plan-execute-optimization/blob/6afb80e/src/toolkit/frameworks/runtime.py)
 
-按研究者最新决定，独立 Hard constraints 参数、状态字段、清单字段和提示块已删除。任务原文要求保留，历史原始输入不改写；下方折叠的旧方案仍保留当时的字段和措辞。
+按研究者当时的决定，独立 Hard constraints 参数、状态字段、清单字段和提示块已删除。任务原文要求保留，历史原始输入不改写；下方折叠的旧方案仍保留当时的字段和措辞。
 
-## 当前两阶段控制流
+## two-phase-v2 两阶段控制流
 
 | 配置 | 初始规划 | 执行与监测 |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ PC 沿用公开证据、已验证阶段、`previous_stage_status`、`hypotheses`
 
 初始化规划的模型成本单列。执行阶段以实际派发的环境交互计主预算，本地无效输出和规划求助不计环境步；两次真实动作之间最多一次无动作往返。初始规划之后到第一步也采用这个执行阶段限制。末步环境终局先于预算检查，异常保留已派发及结果未知状态，不自动重放。
 
-新清单和轨迹标记 `two-phase-v2`，调用链显式传递协议。旧 `two-phase-v1`、`native-tools-v1` 及旧四配置记录仍可读取、汇总、导出；当前运行器拒绝两个旧六配置协议续跑，避免新流程或新引用语义被保存成旧版本。无协议的旧四配置仍保留 `--legacy` 执行路径。原始提示、回复、评分与归档尝试不改写。
+当时的运行器标记 `two-phase-v2`，调用链显式传递协议。它可读取、汇总和导出 `two-phase-v1`、`native-tools-v1` 和旧四配置记录，拒绝续跑前两种协议。无版本的四配置当时可用 `--legacy`。这些兼容入口已停用，原始提示、回复、评分与归档尝试保留。[版本与复现范围](README.md#证据与版本)
 
 ## 两阶段协议验收
 
@@ -55,9 +55,9 @@ PC 沿用公开证据、已验证阶段、`previous_stage_status`、`hypotheses`
 <details>
 <summary>历史 native-tools-v1 实施方案与当时核查</summary>
 
-以下保留旧工具协议的设计、输入核查及当时验收条件，仅用于解释既有轨迹；其中的执行工具和实机步骤不代表当前两阶段流程。
+以下仅解释旧工具协议的设计、输入与验收条件。后续变化见[协议变更与撤回项](README.md#协议变更与撤回项)。
 
-EO 和 PE 由 Executor 推进整项任务，PC 由 Planner 推进整项任务。PE 的规划入口统一为原生 `request_plan`。两种 PC 共用 **Initial Sub-Plan Generation** 和 **Continuous Execution Monitoring**，Planner 先判断，再交付。Executor 的上下文跟随实际生效的 sub-plan 切换。以下规定六种配置的控制流、角色可见状态、预算和验收条件。[逐项讨论](../../DISCUSSION.md#规划覆盖范围与控制权) · [实施前协议快照](protocol-review.html#compare)
+EO 和 PE 由 Executor 推进整项任务，PC 由 Planner 推进整项任务。PE 的规划入口统一为原生 `request_plan`。两种 PC 共用 **Initial Sub-Plan Generation** 和 **Continuous Execution Monitoring**，Planner 先判断，再交付。Executor 的上下文跟随实际生效的 sub-plan 切换。以下规定六种配置的控制流、角色可见状态、预算和验收条件。[逐项讨论](https://github.com/anxi710/plan-execute-optimization/blob/2be27624f05e6c658f2a0a80fa0167d46ab7b095/DISCUSSION.md#规划覆盖范围与控制权) · [实施前协议快照](protocol-review.html#compare)
 
 ## 1. 六种配置与两条调用链
 
@@ -164,7 +164,9 @@ EO 和 PE 由 Executor 推进整项任务，PC 由 Planner 推进整项任务。
 
 另向上游 WebShop 记忆放入四条带不同标记的旧观察。K=2 时，发送文字只含第三、第四条和当前观察，第一、第二条没有进入消息。这项方法级检查核对了一条消息**里面**究竟有什么。HTTP 捕获验证了消息形状，未测量线上缓存或模型能否正确选用新工具。
 
-在上游 WebShop 环境管理器中，当步文字可包括当前任务、当前页、当前动作菜单及最近 K 次交互；配置默认 K=2。超过 13,000 个字符时，当步改用无历史模板。这个阈值作用于带历史的完整提示字符串。上游窗口实现与 fork 的 HTTP Executor 分别核对，不能由两处代码拼出一个已经实测的 fork WebShop 端到端结果。[本仓库会话](../../src/toolkit/rollout/session.py) · [本仓库请求与响应](https://github.com/anxi710/plan-execute-optimization/blob/6afb80e/src/recipe/planner-centered/run.py) · [上游 rollout](https://github.com/langfengQ/verl-agent/blob/796ed310287fa605c9292a0fce07a86d79fde05e/agent_system/multi_turn_rollout/rollout_loop.py#L90-L101) · [上游 WebShop 窗口](https://github.com/langfengQ/verl-agent/blob/796ed310287fa605c9292a0fce07a86d79fde05e/agent_system/environments/env_manager.py#L464-L505) · [本地 fork 的 Executor](../../../graduation_proj/codebase/verl-agent-system/agent_system/executor/executor.py) · [其 HTTP 调用](../../../graduation_proj/codebase/verl-agent-system/agent_system/executor/openai_agent.py)
+在上游 WebShop 环境管理器中，当步文字可包括当前任务、当前页、当前动作菜单及最近 K 次交互；配置默认 K=2。超过 13,000 个字符时，当步改用无历史模板。这个阈值作用于带历史的完整提示字符串。上游窗口实现与 fork 的 HTTP Executor 分别核对，不能由两处代码拼出一个已经实测的 fork WebShop 端到端结果。[本仓库会话](../../src/toolkit/rollout/session.py) · [本仓库请求与响应](https://github.com/anxi710/plan-execute-optimization/blob/6afb80e/src/recipe/planner-centered/run.py) · [上游 rollout](https://github.com/langfengQ/verl-agent/blob/796ed310287fa605c9292a0fce07a86d79fde05e/agent_system/multi_turn_rollout/rollout_loop.py#L90-L101) · [上游 WebShop 窗口](https://github.com/langfengQ/verl-agent/blob/796ed310287fa605c9292a0fce07a86d79fde05e/agent_system/environments/env_manager.py#L464-L505)
+
+当时核对的本地 fork 位于 `../../../graduation_proj/codebase/verl-agent-system/agent_system/executor/`，涉及 `executor.py` 和 `openai_agent.py`。这两个仓库外文件在现有路径下缺失。若要复核 HTTP 请求，需先找回当时的源码版本。
 
 **按生效的 sub-plan 刷新 Executor 上下文。** 控制器在新阶段首次执行前更新当前交付并清空旧阶段的交互窗口。每次请求由原任务、硬约束、当前交付、当前观察与动作菜单、本阶段最近 K 次动作及结果、跨阶段仍有用的公开事实组成。实施默认 K=2，各组使用同一规则。跨阶段事实以短摘录和公开出处保留。缓存命中、总输入、延迟及成功率分开测量，服务端未报告时记未知。
 
