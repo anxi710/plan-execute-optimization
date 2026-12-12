@@ -1,6 +1,6 @@
 # Planner-Centered：机制近邻与证据边界
 
-核查日期：2026-11-11。本文为提案 v0.4 的架构调研。当时 Planner-Centered 作为独立设想，一次性交付整体规划为主线。本报告没有运行模型、复现实验或产生本项目效果结论。当时的框架定义见[v0.5 正文](https://github.com/anxi710/plan-execute-optimization/blob/a353451f35c9258528a1cd5eef044cac0ce90b24/PROPOSAL.md)，最新研究方向见[当前提案](../PROPOSAL.md)。
+2026-11-11 核查，服务于提案 v0.4 的架构讨论。当时 Planner-Centered 作为独立设想，一次性交付整体规划为主线。本报告没有运行模型、复现实验或产生本项目效果结论。当时的框架定义见[v0.5 正文](https://github.com/anxi710/plan-execute-optimization/blob/a353451f35c9258528a1cd5eef044cac0ce90b24/PROPOSAL.md)，后续版本见[提案审核记录](../RESEARCH.md#decisions)。
 
 **“Planner 提出整体规划，Executor 的实际执行提供反馈，Planner 再修订规划”已有明确先例。** AdaPlanner、DEPS 和 Plan-and-Act 是直接机制近邻；ADaPT 提供另一种失败触发的规划组织方式。它们足以否定“这种闭环本身是新的”这一判断，却不足以证明本项目应该改用该架构，或证明它能低成本地产生更多战略并改善学习。
 
@@ -75,7 +75,7 @@ PIVOT 的 Plan–Inspect–Evolve–Verify 将执行轨迹与原计划比较，�
 
 ![Planner-Centered 独立候选分支：Planner 维护整体规划，固定 Executor 获取实际反馈并可能推进任务](../assets/fig3_planner_centered_branch_v04_refined.png)
 
-图示是尚待界定与验证的分支，不是对主线的替换。其最小闭环可以表述为：当前可见信息、已有证据与整体规划进入 Planner；Planner 保留或修订路线，并委派有边界的执行目标；固定 Executor 执行后返回新观察、局部结果与可观察的状态变化。执行可以同时验证假设和推进任务。
+图示为当时的候选分支。Planner 读取当前信息、已有证据与整体规划，保留或修订路线并委派执行目标。固定 Executor 交回新观察、局部结果和可见的状态变化。执行可以同时验证假设和推进任务。
 
 要避免只是给任意 agent loop 换名，这个对象至少应满足两点：持续维护的规划能对跨子目标选择施加实际约束；反馈能改变这些约束，而不只是补全下一步文本。规划可以保留未知和局部自由度，不能靠预先写满全部动作来获得“完整性”。
 
@@ -93,7 +93,7 @@ PIVOT 的 Plan–Inspect–Evolve–Verify 将执行轨迹与原计划比较，�
 
 ## 6. 尚缺什么证据
 
-目前最值得保留的是一个机制问题：**什么新证据会改变全局路线，而不是仅填补局部细节？** 相应地，以下问题仍需原型和对照回答，不能由近邻论文替本项目作答。
+当时留下的核心问题是，什么新证据足以改变全局路线？后续[逐步监测](../RESEARCH.md#已停用的逐步监测与六配置实验)已停用，[单会话修订](../RESEARCH.md#阶段委派的验证范围)有了运行记录。以下问题仍需区分接口能否运行与规划能否改善结果。
 
 - 实际反馈是否改变子目标关系、关键依赖或路线选择？需要与只增加推理预算、纯自我修订和直接提供同一证据区分。
 - 规划是否保留恰当的执行自由度？局部事实变化应允许 Executor 适应；全局依赖被推翻时才有必要检查 Planner 是否介入。
@@ -107,4 +107,4 @@ PIVOT 的 Plan–Inspect–Evolve–Verify 将执行轨迹与原计划比较，�
 
 本轮先读项目已有记录，再核查上述论文原文的方法、实验设置、消融与相关附录，并阅读 AdaPlanner、ADaPT 的官方代码控制流。核心检索式包括 `LLM high level planner execution feedback full plan refinement`、`DEPS describe explain plan select`、`ADaPT executor planner backtracking`、`Plan-and-Act dynamic replanning`、`AdaPlanner in-plan out-of-plan refinement`。覆盖了在线整体规划维护、失败触发分解，以及相邻的外部验证、执行搜索、反思记忆和程序技能机制；此处保留四个最能支撑架构判断的近邻。
 
-未做系统性穷尽检索，也未独立复现论文结果；不能据此声称覆盖所有 Planner 优化。一次 full-plan 形成内部的多轮调用问题由配套调研处理，不能用本报告中的任务内重规划替代。当前证据已足以说明闭环有先例并提炼可复用接口；剩余的本项目适用性、学习对象与收益，需要在接口确定后由有界构建和评价解决。
+未做系统性穷尽检索，也未独立复现论文结果；不能据此声称覆盖所有 Planner 优化。一次 full-plan 形成内部的多轮调用问题见[配套调研](fullplan-optimization-review.md#3-一次规划的内部调用有界结论)，不能用本报告中的任务内重规划替代。当前证据已足以说明闭环有先例并提炼可复用接口；剩余的本项目适用性、学习对象与收益，需要在接口确定后由有界构建和评价解决。

@@ -97,7 +97,7 @@ npm --prefix web run preview
 
 ## GitHub 与版本记录
 
-研究判断与授权记在工作台，提案正文只维护 [PROPOSAL.md](PROPOSAL.md) 最新版，旧版归入 `archive/`。文献核查见[论文笔记](papers/README.md#保存方式)。[外部调研原件和证据矩阵](papers/README.md)保留在本地。
+研究判断与授权记在工作台，提案正文只维护 [PROPOSAL.md](PROPOSAL.md) 最新版，旧版归入 `archive/`。文献核查见[论文笔记](papers/README.md#保存方式)。[外部调研原件和证据矩阵](papers/README.md#研究者提供的调研材料)保留在本地。
 
 | 入口 | 记录内容 |
 | --- | --- |
