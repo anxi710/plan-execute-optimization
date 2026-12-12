@@ -3,12 +3,15 @@ import {
   documents,
   getDocument,
   getRecordDocuments,
+  isWorkspacePage,
+  markdownSection,
   parseQuestionGroups,
   parseResearch,
   research,
   historicalCandidates,
   historicalResearch,
   questions,
+  repositoryPath,
   resolveDocumentLink,
   searchDocuments,
 } from './index';
@@ -43,12 +46,23 @@ describe('repository content', () => {
     expect(() => parseResearch(source)).toThrow('最大未知');
   });
 
+  it('keeps site links in the workspace and serves review files separately', () => {
+    expect(isWorkspacePage('/reviews/scienceworld/analysis.html?subset=different#tasks')).toBe(true);
+    expect(isWorkspacePage('/reviews/alfworld-channels/trajectories.html?task=0')).toBe(true);
+    expect(isWorkspacePage('/reviews/scienceworld/data/index.json')).toBe(false);
+    expect(isWorkspacePage('https://example.org/experiments')).toBe(false);
+    expect(resolveDocumentLink('http://localhost:5173/project', 'README.md')).toBe('/project');
+    expect(resolveDocumentLink('http://127.0.0.1:5173/literature?q=Plan', 'README.md')).toBe('/literature?q=Plan');
+  });
+
   it('resolves relative Markdown links into readable document routes', () => {
     expect(resolveDocumentLink('../RESEARCH.md#下一步', 'papers/README.md')).toBe('/documents/RESEARCH#下一步');
     expect(resolveDocumentLink('papers/README.md', 'RESEARCH.md')).toBe('/documents/papers%2FREADME');
     expect(resolveDocumentLink('README.md#研究设置', 'RESEARCH.md')).toBe('/documents/README#研究设置');
     expect(resolveDocumentLink('.github/ISSUE_TEMPLATE/research-task.yml', 'README.md')).toBe('/documents/.github%2FISSUE_TEMPLATE%2Fresearch-task');
     expect(resolveDocumentLink('index.html', 'RESEARCH.md')).toBe('/');
+    expect(resolveDocumentLink('http://localhost:5173/experiments', 'README.md')).toBe('/experiments');
+    expect(resolveDocumentLink('http://localhost:4173/', 'README.md')).toBe('http://localhost:4173/');
     expect(getDocument('papers%2FREADME')?.path).toBe('papers/README.md');
     expect(resolveDocumentLink('../PROPOSAL.md', 'papers/README.md')).toBe('/documents/PROPOSAL');
     expect(resolveDocumentLink('archive/pre-v04/RESEARCH.md#d03', 'RESEARCH.md')).toBe('/documents/archive%2Fpre-v04%2FRESEARCH#d03');
@@ -70,11 +84,12 @@ describe('repository content', () => {
     expect(getDocument('archive/pre-v04/RESEARCH')?.title).toMatch(/^历史/);
   });
 
-  it('opens the real research task template as a readable project document', () => {
+  it('opens both GitHub templates as readable project documents', () => {
     const template = getDocument('.github%2FISSUE_TEMPLATE%2Fresearch-task');
     expect(template).toMatchObject({ path: '.github/ISSUE_TEMPLATE/research-task.yml', title: '研究任务模板', category: 'project' });
     expect(template?.markdown).toContain('\n```yaml\nname:');
     expect(template?.markdown.trimEnd()).toMatch(/```$/);
+    expect(getDocument('.github%2Fpull_request_template')).toMatchObject({ title: 'PR 模板', category: 'project' });
   });
 
   it('keeps external destinations, local anchors and unknown files unchanged', () => {
@@ -83,12 +98,44 @@ describe('repository content', () => {
     expect(resolveDocumentLink('figure.png', 'papers/README.md')).toBe('figure.png');
   });
 
+  it('locates local material relative to the Markdown file and stays inside the repository', () => {
+    expect(repositoryPath('../runs/a%20b/trial.json#data', 'experiments/topic/reports/index.md'))
+      .toBe('experiments/topic/runs/a b/trial.json');
+    expect(repositoryPath('https://example.org/data.json', 'README.md')).toBeUndefined();
+    expect(repositoryPath('%2E%2E/file', 'README.md')).toBeUndefined();
+    expect(repositoryPath('bad%zz', 'README.md')).toBeUndefined();
+  });
+
   it('searches actual document content and ignores an empty query', () => {
     expect(searchDocuments('')).toEqual([]);
     const source = getDocument('RESEARCH')!;
     const result = searchDocuments(source.title).find((document) => document.id === source.id);
     expect(result?.excerpt).toContain(source.title);
     expect(searchDocuments('not-a-real-research-phrase')).toEqual([]);
+  });
+
+  it('scopes terms to one record, ranks titles first and distinguishes MPO from component', () => {
+    const records = ['component', '标题', 'MPO 规划'].map((title, index) => ({
+      title, id: String(index), path: `experiments/example/${index}.md`, category: 'experiment' as const,
+      markdown: index === 0 ? 'a component' : '题型规则与 MPO',
+    }));
+    const results = searchDocuments('example MPO', records);
+    expect(results.map(item => item.id)).toEqual(['2', '1']);
+    expect(results[0].bodyMatch).toBeUndefined();
+    expect(results[1]).toMatchObject({ bodyMatch: 'mpo', excerpt: '题型规则与 MPO' });
+    expect(searchDocuments('1.md 题型规则', records)).toHaveLength(1);
+  });
+
+  it('keeps ratios and percentages whole at both edges of a search excerpt', () => {
+    const markdown = '示例 +23/26' + '甲'.repeat(21) + '命中' + '乙'.repeat(81) + '88.5% 结束';
+    const [match] = searchDocuments('命中', [{ ...getDocument('RESEARCH')!, markdown }]);
+    expect(match.excerpt).toMatch(/^…\+23\/26.*88\.5%…$/);
+  });
+
+  it('extracts the review section including nested headings and excludes storage instructions', () => {
+    const body = '### Environment\n\n[Report](a.md)\n\n```\n## example\n```';
+    expect(markdownSection(`# Index\n\n## Reviews\n\n${body}\n\n## More\n`, 'Reviews')).toBe(body);
+    expect(markdownSection('## More', 'Reviews')).toBe('');
   });
 
   it('reads changing topic groups, Markdown cells and diagrams from the same source', () => {

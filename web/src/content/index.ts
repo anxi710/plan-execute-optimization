@@ -4,6 +4,14 @@ import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 
 export type DocumentCategory = 'project' | 'paper' | 'experiment' | 'research';
+export const documentUrl = (id: string) => `/documents/${encodeURIComponent(id)}`;
+
+export function isWorkspacePage(url: string) {
+  const path = url.split(/[?#]/, 1)[0];
+  return ['/', '/experiments', '/literature', '/decisions', '/questions', '/project'].includes(path)
+    || path.startsWith('/documents/') || path.startsWith('/questions/')
+    || /^\/reviews\/[\w-]+\/(analysis|trajectories)\.html$/.test(path);
+}
 
 export interface ResearchDetail {
   id: string;
@@ -29,12 +37,9 @@ export interface ResearchDocument {
   markdown: string;
 }
 
-export interface DocumentSearchResult {
-  id: string;
-  path: string;
-  title: string;
-  category: DocumentCategory;
+export interface DocumentSearchResult extends ResearchDocument {
   excerpt: string;
+  bodyMatch?: string;
 }
 
 const sources = import.meta.glob<string>(
@@ -45,8 +50,6 @@ const sources = import.meta.glob<string>(
     '../../../PROPOSAL.md',
     '../../../AGENTS.md',
     '../../../data/{alfworld,sciworld}/README.md',
-    '../../../.github/pull_request_template.md',
-    '../../../.github/ISSUE_TEMPLATE/research-task.yml',
     '../../../papers/**/*.md',
     '../../../experiments/**/*.md',
     '!../../../experiments/planner-centered/runs/{runtime,data}/**/*.md',
@@ -55,6 +58,12 @@ const sources = import.meta.glob<string>(
     '../../../archive/**/*.md',
   ],
   { eager: true, query: '?raw', import: 'default' },
+);
+
+// Vite skips hidden folders in production. Only include these two public templates.
+const templates = import.meta.glob<string>(
+  ['../../../.github/pull_request_template.md', '../../../.github/ISSUE_TEMPLATE/research-task.yml'],
+  { eager: true, query: '?raw', import: 'default', exhaustive: true },
 );
 
 const assetSources = import.meta.glob<string>(
@@ -80,18 +89,18 @@ const assetSources = import.meta.glob<string>(
 const assets = new Map(Object.entries(assetSources).map(([path, url]) => [path.replace(/^\.\.\/\.\.\/\.\.\//, ''), url]));
 
 function categoryFor(path: string): DocumentCategory {
-  if (path === 'RESEARCH.md') return 'research';
+  if (['RESEARCH.md', 'DISCUSSION.md', 'PROPOSAL.md'].includes(path)) return 'research';
   if (path.startsWith('papers/')) return 'paper';
   if (path.startsWith('experiments/')) return 'experiment';
   return 'project';
 }
 
-export const documents: ResearchDocument[] = Object.entries(sources)
+export const documents: ResearchDocument[] = Object.entries({ ...sources, ...templates })
   .map(([sourcePath, source]) => {
     const path = sourcePath.replace(/^\.\.\/\.\.\/\.\.\//, '');
-    const markdown = path.endsWith('.yml')
-      ? '# 研究任务模板\n\n```yaml\n' + source.trimEnd() + '\n```\n'
-      : source;
+    let markdown = source;
+    if (path.endsWith('.yml')) markdown = '# 研究任务模板\n\n```yaml\n' + source.trimEnd() + '\n```\n';
+    if (path === '.github/pull_request_template.md') markdown = '# PR 模板\n\n' + source;
     return {
       id: path.replace(/\.(?:md|yml)$/i, ''),
       path,
@@ -195,6 +204,13 @@ const nodeText = (node: Nodes): string => 'value' in node ? node.value
 const nodeMarkdown = (node: RootContent, markdown: string) =>
   markdown.slice(node.position!.start.offset!, node.position!.end.offset!);
 
+export function markdownSection(markdown: string, title: string) {
+  const headings = markdownParser.parse(markdown).children.filter(node => node.type === 'heading' && node.depth === 2);
+  const index = headings.findIndex(node => nodeText(node) === title);
+  if (index < 0) return '';
+  return markdown.slice(headings[index].position!.end.offset, headings[index + 1]?.position?.start.offset).trim();
+}
+
 function directionRows(markdown: string): Map<string, string[]> {
   const table = markdownParser.parse(markdown).children.find((node) => node.type === 'table');
   return new Map(table?.children.flatMap((row) => {
@@ -266,27 +282,31 @@ function normalizePath(path: string): string | undefined {
   return parts.join('/');
 }
 
-export function resolveDocumentLink(href: string, fromPath: string): string {
-  if (!href || href.startsWith('#') || href.startsWith('//') || /^[a-z][\w+.-]*:/i.test(href)) {
-    return href;
-  }
-  const [beforeHash, ...hashParts] = href.split('#');
-  const hash = hashParts.length ? `#${hashParts.join('#')}` : '';
-  const filePath = beforeHash.split('?')[0];
+export function repositoryPath(href: string, fromPath: string) {
+  if (!href || href.startsWith('#') || href.startsWith('//') || /^[a-z][\w+.-]*:/i.test(href)) return;
   let decodedPath: string;
   try {
-    decodedPath = decodeURIComponent(filePath);
+    decodedPath = decodeURIComponent(href.split(/[?#]/, 1)[0]);
   } catch {
-    return href;
+    return;
   }
   const directory = fromPath.split('/').slice(0, -1).join('/');
-  const normalized = normalizePath(decodedPath.startsWith('/') ? decodedPath : `${directory}/${decodedPath}`);
-  if (normalized === 'index.html') return `/${hash}`;
-  const document = documents.find((entry) => entry.path === normalized);
-  return document ? `/documents/${encodeURIComponent(document.id)}${hash}` : (assets.get(normalized ?? '') ?? href);
+  return normalizePath(decodedPath.startsWith('/') ? decodedPath : `${directory}/${decodedPath}`);
 }
 
-function searchText(markdown: string): string {
+export function resolveDocumentLink(href: string, fromPath: string): string {
+  // The README also serves readers outside the app. Keep its local workspace links in this tab.
+  const workspace = href.replace(/^http:\/\/(?:localhost|127\.0\.0\.1):5173(?=\/)/, '');
+  if (workspace !== href && isWorkspacePage(workspace)) return workspace;
+  const normalized = repositoryPath(href, fromPath);
+  if (!normalized) return href;
+  const hash = href.includes('#') ? href.slice(href.indexOf('#')) : '';
+  if (normalized === 'index.html') return `/${hash}`;
+  const document = documents.find((entry) => entry.path === normalized);
+  return document ? documentUrl(document.id) + hash : (assets.get(normalized) ?? href);
+}
+
+export function searchText(markdown: string): string {
   return markdown
     .replace(/<[^>]*>/g, ' ')
     .replace(/!?\[([^\]]+)\]\([^)]+\)/g, '$1')
@@ -295,30 +315,49 @@ function searchText(markdown: string): string {
     .trim();
 }
 
-export function searchDocuments(query: string): DocumentSearchResult[] {
-  const terms = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+const searchable = new Map(documents.map(doc => [doc, searchText(doc.markdown)]));
+
+export function matchPosition(text: string, term: string) {
+  // Avoid matching a term such as MPO in the middle of "component".
+  if (/^[a-z]{2,}$/i.test(term)) return text.search(new RegExp(`(?<![a-z])${term}|${term}(?![a-z])`, 'i'));
+  return text.toLocaleLowerCase().indexOf(term);
+}
+
+function searchExcerpt(text: string, index: number) {
+  let start = Math.max(0, index - 24);
+  let end = start + 110;
+  // Keep measurements such as +23/26 and 88.5% intact at both edges.
+  const numeric = /[0-9.%％+−/-]/;
+  while (start > 0 && numeric.test(text[start]) && numeric.test(text[start - 1])) start--;
+  while (end < text.length && numeric.test(text[end - 1]) && numeric.test(text[end])) end++;
+  return `${start ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
+}
+
+export function searchDocuments(query: string, collection = documents): DocumentSearchResult[] {
+  const terms = [...new Set(query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean))];
   if (!terms.length) return [];
-  return documents
-    .map((document) => {
-      const text = searchText(document.markdown);
-      const haystack = `${document.title} ${text}`.toLocaleLowerCase();
-      if (!terms.every((term) => haystack.includes(term))) return undefined;
-      const lowerText = text.toLocaleLowerCase();
-      const firstMatch = Math.min(...terms.map((term) => lowerText.indexOf(term)).filter((index) => index >= 0));
-      const start = Number.isFinite(firstMatch) ? Math.max(0, firstMatch - 24) : 0;
-      return {
-        id: document.id,
-        path: document.path,
-        title: document.title,
-        category: document.category,
-        excerpt: `${start > 0 ? '…' : ''}${text.slice(start, start + 130)}${text.length > start + 130 ? '…' : ''}`,
-      };
-    })
-    .filter((result): result is DocumentSearchResult => result !== undefined)
-    .sort((a, b) => {
-      const score = (title: string) => terms.filter((term) => title.toLocaleLowerCase().includes(term)).length;
-      return score(b.title) - score(a.title) || a.title.localeCompare(b.title);
-    });
+  return collection.flatMap(doc => {
+    const text = searchable.get(doc) ?? searchText(doc.markdown);
+    const title = doc.title.toLocaleLowerCase();
+    const path = doc.path.toLocaleLowerCase();
+    let score = 0;
+    let bodyMatch: string | undefined;
+    let first = 0;
+    for (const term of terms) {
+      if (matchPosition(title, term) >= 0) score += 2;
+      else if (matchPosition(path, term) >= 0) score++;
+      else {
+        const index = matchPosition(text, term);
+        if (index < 0) return [];
+        if (!bodyMatch || index < first) {
+          first = index;
+          bodyMatch = term;
+        }
+      }
+    }
+    const excerpt = bodyMatch || score === terms.length * 2 ? searchExcerpt(text, first) : doc.path;
+    return [{ ...doc, score, excerpt, bodyMatch }];
+  }).sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
 }
 
 // Directory indexes describe storage rules; nested README files can be real records.
