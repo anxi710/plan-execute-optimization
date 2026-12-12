@@ -69,7 +69,7 @@ test('opens original tool arguments and filters selected comparison groups', asy
   await page.getByRole('searchbox', { name: '任务搜索' }).fill('apple');
   await expect(page.getByRole('table', { name: '逐题终局结果' }).getByRole('row')).toHaveCount(2);
   await page.getByRole('link', { name: '#0 heat the apple' }).click();
-  await expect(page).toHaveURL(/trajectories\.html\?task=0$/);
+  await expect(page).toHaveURL(/trajectories\.html\?task=0&q=apple$/);
   const lanes = page.locator('.cr-lane');
   const groups = page.getByRole('group', { name: '对照组' });
   const textArm = groups.getByRole('checkbox', { name: '文本动作' });
@@ -90,6 +90,10 @@ test('opens original tool arguments and filters selected comparison groups', asy
   await toolArm.uncheck();
   await expect(lanes).toHaveCount(1);
   await expect(page.getByRole('heading', { name: '无规划', exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: '返回逐题结果' }).click();
+  await expect(page.getByRole('searchbox', { name: '任务搜索' })).toHaveValue('apple');
+  await expect(page.getByRole('table', { name: '逐题终局结果' }).getByRole('row')).toHaveCount(2);
 
   await page.goto('/trajectories.html?task=1');
   const filter = page.getByLabel('轨迹筛选');

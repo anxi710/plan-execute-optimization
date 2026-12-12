@@ -99,6 +99,15 @@ export type ChannelReview = {
 
 export const benchmarkLabel = (review: ChannelReview) => review.benchmark === 'sciworld' ? 'ScienceWorld' : 'ALFWorld';
 
+export function scrollToReviewTarget(target: HTMLElement) {
+  target.scrollIntoView({ behavior: 'instant' });
+  const event = target.closest<HTMLElement>('.cr-message-row');
+  if (!event) return;
+  event.focus({ preventScroll: true });
+  // Comparisons scroll inside each column. Keep the group label above the selected event.
+  event.closest(':is(.cr-lanes-compare, .cr-lanes-pair) .cr-lane')?.scrollIntoView({ behavior: 'instant' });
+}
+
 export function reviewArms(review: ChannelReview): readonly Arm[] {
   return review.condition_order ?? (review.review_kind === 'planner-model' ? plannerModelArms : arms);
 }
@@ -164,11 +173,12 @@ export const reasonLabels: Record<string, string> = {
 };
 
 export function trajectoryLink(task?: string, selectedArms: readonly Arm[] = [], attempt?: string,
-  filter: TrajectoryFilter = 'all') {
+  filter: TrajectoryFilter = 'all', results?: URLSearchParams) {
   const params = new URLSearchParams();
   if (task !== undefined) params.set('task', task);
   if (selectedArms.length) params.set('arms', selectedArms.join(','));
   if (attempt && attempt !== 'final') params.set('attempt', attempt);
   if (filter !== 'all') params.set('filter', filter);
+  results?.forEach((value, key) => params.set(key, value));
   return params.size ? `./trajectories.html?${params}` : './trajectories.html';
 }

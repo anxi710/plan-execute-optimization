@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   archivedAttempts, armLabel, eventAnchor, integer, keepFollowupAttempt, keepReviewAttempt,
-  outcomeLabel, reasonLabels, reviewArms, scoredTracePath,
+  outcomeLabel, reasonLabels, reviewArms, scoredTracePath, scrollToReviewTarget,
   trajectoryLink, useReviewDocument,
   type Arm, type ChannelReview, type ReviewTrace, type TaskReview, type TraceEvent, type TrajectoryFilter,
 } from '../content/channelReview';
@@ -189,7 +189,7 @@ function TraceLane({ arm, title, task, filter, initialAttempt, onAttemptChange, 
     const id = window.location.hash.slice(1);
     if (!id.startsWith(`${arm}-event-`) && id !== errorAnchor) return;
     const target = window.document.getElementById(id);
-    if (target) target.scrollIntoView({ block: 'start' });
+    if (target) scrollToReviewTarget(target);
   }, [arm, errorAnchor, filter, trace]);
 
   return <section className={`cr-lane cr-${arm}`} aria-labelledby={laneId}>
@@ -262,6 +262,7 @@ function visibleTasks(review: ChannelReview, arms: readonly Arm[], filter: Traje
 
 export default function ChannelTrajectories({ review }: { review: ChannelReview }) {
   const params = new URLSearchParams(window.location.search);
+  const results = new URLSearchParams([...params].filter(([key]) => ['q', 'subset', 'page'].includes(key)));
   const conditions = reviewArms(review);
   const [taskId, setTaskId] = useState(params.get('task') ?? review.tasks[0].id);
   const [selectedArms, setSelectedArms] = useState(() => {
@@ -291,14 +292,14 @@ export default function ChannelTrajectories({ review }: { review: ChannelReview 
     setTaskId(selected?.id ?? id);
     setFilter(nextFilter);
     setSelectedArms(nextArms);
-    window.history.replaceState(null, '', trajectoryLink(selected?.id ?? id, nextArms, attempt, nextFilter));
+    window.history.replaceState(window.history.state, '', trajectoryLink(selected?.id ?? id, nextArms, attempt, nextFilter, results));
   }
 
   return <main id="content" className="cr-reader">
     <header className="cr-page-heading cr-reader-heading"><div><h1>对话轨迹</h1>
       {task && <p><code>#{task.id}</code> <span lang="en">{task.goal}</span></p>}
       {task?.subtask_name && <p><code>{task.subtask_name}</code> · variation {task.variation_idx}</p>}</div>
-      <a className="cr-button" href="./analysis.html#tasks">返回逐题结果</a>
+      <a className="cr-button" href={'./analysis.html' + (results.size ? '?' + results : '') + '#tasks'}>返回逐题结果</a>
     </header>
     {review.fixture && <p role="status" className="cr-fixture">
       预览数据 · {review.review_kind === 'planner-model' ? 'Qwen 列采用历史文本轨迹' : '无规划列采用历史轨迹'}
@@ -340,7 +341,7 @@ export default function ChannelTrajectories({ review }: { review: ChannelReview 
         onShowAll={() => setActor('all')}
         initialAttempt={selectedArms.length === 1 ? params.get('attempt') : null}
         onAttemptChange={selectedArms.length === 1 ? kind =>
-          window.history.replaceState(null, '', trajectoryLink(task.id, selectedArms, kind, filter)) : undefined} />)}
+          window.history.replaceState(window.history.state, '', trajectoryLink(task.id, selectedArms, kind, filter, results)) : undefined} />)}
     </div> : <p className="cr-message">{filter === 'revision' ? '选中的组没有实际下发修订的轨迹。'
       : '选中的组没有调用过 replan 的轨迹。'} 可勾选其他组或查看全部轨迹。</p>}
   </main>;

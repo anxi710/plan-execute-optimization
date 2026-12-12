@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
+import rehypeSlug from 'rehype-slug';
 import remarkGfm from 'remark-gfm';
 import mpoGains from '../../../experiments/alfworld-stage-delegation/v05-mpo-gains.md?raw';
 import {
@@ -116,10 +117,12 @@ type Filter = 'all' | 'different' | 'unscored' | 'focus';
 
 function TaskTable({ review }: { review: ChannelReview }) {
   const conditions = reviewArms(review);
-  const [query, setQuery] = useState('');
+  const params = new URLSearchParams(window.location.search);
+  const [query, setQuery] = useState(params.get('q') ?? '');
   const focus = review.scoring_rule_comparison?.focus_task_ids;
-  const [filter, setFilter] = useState<Filter>(focus && new URLSearchParams(window.location.search).get('subset') === 'focus' ? 'focus' : 'all');
-  const [page, setPage] = useState(0);
+  const subset = params.get('subset');
+  const [filter, setFilter] = useState<Filter>(subset === 'different' || subset === 'unscored' || (focus && subset === 'focus') ? subset : 'all');
+  const [requestedPage, setPage] = useState(Math.max(0, Math.floor(Number(params.get('page')) || 1) - 1));
   const text = query.trim().toLowerCase();
   const matched = review.tasks.filter(task => {
     const outcomes = conditions.map(arm => task.conditions[arm].outcome.reward);
@@ -129,6 +132,17 @@ function TaskTable({ review }: { review: ChannelReview }) {
     return matchesSearch && (filter === 'all' || (filter === 'different' ? new Set(outcomes).size > 1 : outcomes.includes(null)));
   });
   const pages = Math.ceil(matched.length / pageSize);
+  const page = Math.min(requestedPage, Math.max(0, pages - 1));
+  const results = new URLSearchParams();
+  if (query) results.set('q', query);
+  if (filter !== 'all') results.set('subset', filter);
+  if (page) results.set('page', String(page + 1));
+  const search = results.size ? '?' + results : '';
+  useEffect(() => {
+    if (window.location.search !== search) {
+      window.history.replaceState(window.history.state, '', window.location.pathname + search + '#tasks');
+    }
+  }, [search]);
   return <section className="cr-section" aria-labelledby="tasks-title" id="tasks">
     <div className="cr-section-head"><h2 id="tasks-title">逐题结果</h2></div>
     <search className="cr-controls" aria-label="筛选任务">
@@ -144,13 +158,13 @@ function TaskTable({ review }: { review: ChannelReview }) {
       <CompareTable label="逐题终局结果">
         <ArmHeader first="任务" review={review} />
         <tbody>{matched.slice(page * pageSize, (page + 1) * pageSize).map(task => <tr key={task.id}>
-          <th scope="row"><a className="cr-task-link" href={trajectoryLink(task.id, filter === 'focus' ? ruleArms : [])}>
+          <th scope="row"><a className="cr-task-link" href={trajectoryLink(task.id, filter === 'focus' ? ruleArms : [], undefined, 'all', results)}>
             <code>#{task.id}</code><span lang="en">{task.goal}</span>
           </a></th>
           {conditions.map(arm => {
             const { outcome, scored_attempt } = task.conditions[arm];
             return <td key={arm}>
-              <a className={`cr-result cr-result-${outcome.success}`} href={trajectoryLink(task.id, [arm])}
+              <a className={`cr-result cr-result-${outcome.success}`} href={trajectoryLink(task.id, [arm], undefined, 'all', results)}
                 aria-label={`任务 ${task.id} ${armLabel(arm, review.benchmark)} · ${outcomeLabel(outcome)} · 查看轨迹`}>{outcomeLabel(outcome)}</a>
               {scored_attempt && <small>复评</small>}
               {review.benchmark === 'sciworld' && outcome.reward !== null && <small>{Math.round(100 * outcome.reward)} 分</small>}
@@ -239,19 +253,30 @@ function ScienceWorldPairs({ review }: { review: ChannelReview }) {
   </section>;
 }
 
-function MpoGains({ review }: { review: ChannelReview }) {
+type AnalysisProps = { review: ChannelReview; reportLink?: Components['a'] };
+
+function MpoGains({ review, reportLink }: AnalysisProps) {
   const runs = review.conditions;
   if (review.benchmark === 'sciworld' && runs['mpo-initial']) return <ScienceWorldPairs review={review} />;
   if (review.benchmark !== 'alfworld' || runs['mpo-initial']?.provenance.run !== 'mpo-initial-v05-20261209'
     || runs['current-control']?.provenance.run !== 'deepseek-planner-v05-20261209'
     || runs['qwen-text']?.provenance.run !== 'qwen-planner-v05-rerun-20261209') return null;
 
+  const ReportLink = reportLink;
   return <section id="mpo-gains" className="cr-section cr-report" aria-labelledby="mpo-gains-title">
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+    {ReportLink && <nav aria-label="判分规则相关材料" className="cr-report-links">
+      <a href="#原四组的得分差异">原四组的得分差异</a>
+      <ReportLink href="README.md#本轮协议">完整协议</ReportLink>
+      <ReportLink href="phase-report.md#阶段结论">阶段结论</ReportLink>
+      <ReportLink href="../../data/alfworld/README.md#怎样复算成本">成本复算</ReportLink>
+    </nav>}
+    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSlug]} components={{
       h1: ({ children }) => <h2 id="mpo-gains-title">{children}</h2>,
-      h2: ({ children }) => <h3>{children}</h3>,
+      h2: ({ children, id }) => <h3 id={id}>{children}</h3>,
       table: ({ children }) => <CompareTable label="按题面措辞比较成功数" compact>{children}</CompareTable>,
-      a: ({ href, children }) => <a href={href?.replace('http://127.0.0.1:4182/', './')}>{children}</a>,
+      a: reportLink ?? (({ href, children }) => href?.split('#')[0].endsWith('.md')
+        ? <span title={href}>{children}</span>
+        : <a href={href?.replace('/reviews/alfworld-mpo/', './')}>{children}</a>),
     }}>{mpoGains}</ReactMarkdown>
   </section>;
 }
@@ -454,10 +479,11 @@ function KeepReview({ review }: { review: ChannelReview }) {
   </section>;
 }
 
-export default function ChannelAnalysis({ review }: { review: ChannelReview }) {
+export default function ChannelAnalysis({ review, reportLink }: AnalysisProps) {
   useEffect(() => {
-    const anchor = window.location.hash.slice(1);
-    if (anchor) document.getElementById(anchor)?.scrollIntoView();
+    let anchor;
+    try { anchor = decodeURIComponent(window.location.hash.slice(1)); } catch { return; }
+    if (anchor) document.getElementById(anchor)?.scrollIntoView({ behavior: 'instant' });
   }, []);
   const plannerModel = review.review_kind === 'planner-model';
   const conditions = reviewArms(review);
@@ -485,7 +511,7 @@ export default function ChannelAnalysis({ review }: { review: ChannelReview }) {
     </section>}
     <ScoringRuleResults review={review} />
     {plannerModel ? <PlannerFinding review={review} /> : <ChannelFinding review={review} />}
-    {plannerModel && <MpoGains review={review} />}
+    {plannerModel && <MpoGains review={review} reportLink={reportLink} />}
     <Metrics review={review} />
     <PairedResults review={review} />
     {review.benchmark === 'sciworld' && <MissingScores review={review} />}
