@@ -1,10 +1,18 @@
 # ScienceWorld 阶段委派实验
 
-[三种规划原文对读、六组效果与规则解释](v05-mpo-plan-utility.md) · [211 题首轮规划并排表（含完整测试题面与发布规划，仅本地）](v05-initial-plans.csv)
+2026-12-10，七组测试结束。24 类、211 个测试实例共 1,477 条结果，1,458 条获评。固定 DeepSeek-V4.1-Flash Executor，以原生 100 分为成功。下表各行只比较相应条件共同获评的题，净差不能直接相减来估计一种提示的效果。
+
+| 问题 | 比较组 | 满分数 | MPO 净增 |
+| --- | --- | --- | ---: |
+| [原四组](#v05-四组测试集对照)中直接给规划有什么变化？ | 无规划与 MPO | 78/207、107/207 | +29 |
+| [两组共用操作提示](#相同操作提示下的-mpo-对照)后还差多少？ | 仅提示与提示加 MPO | 96/206、122/206 | +26 |
+| [用题型规则代替逐题规划](#把逐题-mpo-规划换成冻结的题型规则)后还差多少？ | 仅提示、提示加题型规则、提示加 MPO | 96/206、119/206、122/206 | 相对题型规则 +3 |
+
+[配对数据与分母](../../data/sciworld/README.md) · [六组规划原文对读](v05-mpo-plan-utility.md) · [首轮规划并排表（本地）](v05-initial-plans.csv) · [开发题推演](#v03-导电性推演)
 
 ## 把逐题 MPO 规划换成冻结的题型规则
 
-同一批 206 道三组均获评的题中，仅通用提示成功 96 题，加题型规则 119 题，加 MPO 122 题。题型规则复现了此前净增的 23/26（88.5%）。MPO 相对题型规则净多做对 3 题，成功率差 +1.46 个百分点，按题重采样的 95% 区间为 −5.83 至 +8.74 个百分点。旧 37 道 MPO 独胜中，规则组只保住了 18 道，也做对了旧两组均失败的 25 道。两组单独可比较的 208 题里，34 道仅 MPO 成功，31 道仅题型规则成功，65 道均已逐题对读。[七组核查页](/reviews/scienceworld/analysis.html#family-rules) · [配对、分层与成本](family-rules-v1/results.md) · [65 道逐题分歧](family-rules-v1/residual-cases.md)
+按三组共同获评的 206 题计算，题型规则复现了净增的 23/26（88.5%）。MPO 相对题型规则净多做对 3 题，成功率差 +1.46 个百分点，按题重采样的 95% 区间为 −5.83 至 +8.74 个百分点。旧 37 道 MPO 独胜中，规则组只保住了 18 道，也做对了旧两组均失败的 25 道。两组单独可比较的 208 题里，34 道仅 MPO 成功，31 道仅题型规则成功，65 道均已逐题对读。[七组核查页](/reviews/scienceworld/analysis.html#family-rules) · [配对、分层与成本](family-rules-v1/results.md) · [65 道逐题分歧](family-rules-v1/residual-cases.md)
 
 题型规则作者与此前测试分析隔离，在开测前用 56 条训练和开发示范归纳出 24 个类型的规则，每类 2–4 条。新增 211 条最终均获原生评分。首轮两条缺评是 `16_95` 超时、`16_100` 限流，都停在未收到回复的 Executor 请求。定向补跑后分别得到 36 分和 100 分。首轮运行约 23 分钟，定向补跑约 1 分钟。含归档尝试共 2,140 次 Executor 请求，87,119,641 个已报告 token。[测试前协议](family-rules-v1/protocol.md) · [逐类规则的来源](family-rules-v1/rule-sources.md) · [原始失败与补跑](/reviews/scienceworld/analysis.html#recoveries)
 
@@ -125,9 +133,9 @@ MPO 与无规划有 184 题的首轮可见观察和环境菜单逐字一致。�
 
 ## v0.3 导电性推演
 
-2026-12-07 · 串行阶段委派协议 v0.3 · 审核材料
+2026-12-07 · 串行阶段委派协议 v0.3 · 开发题脚本回放，保留当时的审核材料
 
-用 v0.3 在 ScienceWorld 推演同一套交接和求助。Executor 提交带出处的更新，运行器保存跨会话记录，Planner 和下一阶段读取需要的条目。任务换成开发集 `test-conductivity-of-unknown-substances` variation 300。按公开题面，先关注样品 O，导电放红盒，不导电放绿盒。[待审协议](../alfworld-stage-delegation/README.md#待审协议) · [ScienceWorld 官方任务表](https://github.com/allenai/ScienceWorld#tasks)
+用 v0.3 在 ScienceWorld 推演同一套交接和求助。Executor 提交带出处的更新，运行器保存跨会话记录，Planner 和下一阶段读取需要的条目。任务换成开发集 `test-conductivity-of-unknown-substances` variation 300。按公开题面，先关注样品 O，导电放红盒，不导电放绿盒。[v0.3 历史草案](../alfworld-stage-delegation/README.md#v03-历史草案) · [ScienceWorld 官方任务表](https://github.com/allenai/ScienceWorld#tasks)
 
 | 时点 | Executor 提交、运行器保存 | 下一阶段或当前会话读到什么 |
 | --- | --- | --- |
@@ -154,7 +162,7 @@ PYTHONPATH=src conda run --no-capture-output -n planner-eval python "$run_dir/re
 
 ## v0.4 实机验收
 
-2026-12-08，按研究者指令，用最新工作区代码实跑一次导电题 variation 300。使用开发集公开题面，沿用 Qwen3.8-27B、DeepSeek-V4.1-Flash、35 个环境步和 8 次 Planner 调用的上限。此次验收检查整题计划能否进入 Executor 会话、文本动作能否执行，以及自然求助若发生，是否能将修订计划送回同一会话。按原生终局或预算停止，观察计划更新、环境步、模型调用和实际 token。[运行清单](runs/v04-dev-300-20261208/run/manifest.json)
+2026-12-08，按研究者指令，用当次工作区代码实跑一次导电题 variation 300。使用开发集公开题面，沿用 Qwen3.8-27B、DeepSeek-V4.1-Flash、35 个环境步和 8 次 Planner 调用的上限。此次验收检查整题计划能否进入 Executor 会话、文本动作能否执行，以及自然求助若发生，是否能将修订计划送回同一会话。按原生终局或预算停止，观察计划更新、环境步、模型调用和实际 token。[运行清单](runs/v04-dev-300-20261208/run/manifest.json)
 
 运行在第 12 步结束，原生奖励 −1。Planner 输出的七步计划被接受。Executor 正确关注样品 O（事件 #14），接线后观察到红灯灭（#26），下一步把样品放入绿盒（#28）。没有求助，实跑因此只覆盖初始计划和文本动作。共调用 Planner 1 次、Executor 12 次，接口报告 139,091 token，其中输入 137,971、输出 1,120。墙钟约 44 秒。[离线验收页](runs/v04-dev-300-20261208/stage-delegation.html) · [原始轨迹](runs/v04-dev-300-20261208/run/trial.json)
 

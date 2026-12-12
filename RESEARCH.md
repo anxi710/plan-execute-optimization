@@ -52,7 +52,7 @@ API 内置推理开关、显式思考文本和框架状态判断分开定义；�
 | ALFWorld 阶段收尾 | 2026-12-09，研究者决定停止追加本轮 ALFWorld 评测与训练投入。现有六组、历史结果及训练集后缀校准保留用于汇报和复用。[阶段实验报告](experiments/alfworld-stage-delegation/phase-report.md) |
 | v0.5 后训练接口 | 2026-12-09，研究者确认固定文本 `Action: replan`，授权在训练集做八条后缀校准。该轮已结束，范围止于执行校准。[协议与结果](experiments/alfworld-stage-delegation/README.md#训练集八条后缀校准) |
 | 串行阶段委派 v0.4 定稿 | 2026-12-09，研究者确认将当前可运行协议定稿，并结束小规模推演。定稿实现与协议记录固定在 `3dcdd5c`。正式比较与训练另定。[定稿与证据](experiments/alfworld-stage-delegation/README.md#v04-定稿协议) |
-| 串行阶段委派 v0.3 草案 | 2026-12-07，先按指示提交既有改动至 `593ad0b`，再用两道 ALFWorld 开发题推演。v0.2 按反馈缩短。v0.3 脱离具体任务，另存环境状态记录。按研究者指示，以该版本完成 [ScienceWorld 导电性推演](experiments/sciworld-stage-delegation/README.md)。[草案](experiments/alfworld-stage-delegation/README.md#待审协议)保留当时的多阶段设想。 |
+| 串行阶段委派 v0.3 草案 | 2026-12-07，先按指示提交既有改动至 `593ad0b`，再用两道 ALFWorld 开发题推演。v0.2 按反馈缩短。v0.3 脱离具体任务，另存环境状态记录。按研究者指示，以该版本完成 [ScienceWorld 导电性推演](experiments/sciworld-stage-delegation/README.md)。[草案](experiments/alfworld-stage-delegation/README.md#v03-历史草案)保留当时的多阶段设想。 |
 | v0.3 原型与实机验证 | 2026-12-07，研究者授权实现串行委派框架并接入真实 Planner，以便审核协议提示词。[实机轨迹与输入](experiments/alfworld-stage-delegation/README.md#实机运行)已在本地生成。持久 Conda 环境为 `planner-eval`，从 [Toolkit 配置](src/toolkit/README.md#alfworld-与-scienceworld) 可重建。当时原型见 `f3647ae`。 |
 | v0.7 方向调整 | 2026-12-05，研究者确认以阶段委派方向重写当前提案，本次调整免于再次审核。[PROPOSAL.md](PROPOSAL.md) 正文随后随 `6656b93` 提交。v0.6 待审流程结束，具体实验、训练和预算另定。 |
 | 11 月讨论顺序 | 2026-11-26，研究者要求先确定现有需要讨论与审核的问题，再开始新架构推演。先核对[统一清单](DISCUSSION.md#全面审核清单)，不在盘点中代选方案或启动运行。 |

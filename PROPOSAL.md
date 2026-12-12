@@ -41,7 +41,7 @@
 
 ### 阶段委派与反馈协议
 
-Planner 根据任务、初始观察及执行返回的证据判断阶段依赖。每次派发一个阶段目标，同时交代必要背景。Executor 在新上下文中接手，可自主完成阶段内的多个子任务。阶段消息和控制规则跨任务复用。任务给出公开目标和约束，各环境通过原生接口提供动作、观察与验收。运行器拟在会话外维护环境状态记录，保存跨阶段需要的事实、产物和来源。切换阶段时，实际环境、状态记录和整题步数预算连续保留。[v0.3 阶段交接草案](experiments/alfworld-stage-delegation/README.md#待审协议) · [v0.4 单会话实现](experiments/alfworld-stage-delegation/README.md#v04-定稿协议)
+Planner 根据任务、初始观察及执行返回的证据判断阶段依赖。每次派发一个阶段目标，同时交代必要背景。Executor 在新上下文中接手，可自主完成阶段内的多个子任务。阶段消息和控制规则跨任务复用。任务给出公开目标和约束，各环境通过原生接口提供动作、观察与验收。运行器拟在会话外维护环境状态记录，保存跨阶段需要的事实、产物和来源。切换阶段时，实际环境、状态记录和整题步数预算连续保留。[v0.3 阶段交接草案](experiments/alfworld-stage-delegation/README.md#v03-历史草案) · [v0.4 单会话实现](experiments/alfworld-stage-delegation/README.md#v04-定稿协议)
 
 ```mermaid
 flowchart TD

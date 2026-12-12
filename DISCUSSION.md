@@ -325,7 +325,7 @@ ScienceWorld 的测试编号固定任务类型和 variation。四组独立重置
 
 同济 Planner 探针在知道报纸分别在哪里后，仍把两次放置当作完成。加入人工写明的单题验收条件后，它提出合并路线。这项探针检验了额外信息的作用。正式主对照沿用 benchmark 通常公开的任务输入，整题结果由环境判定。脚本回放和单次探针只支持已测检查点的判断。自然求助、整题效率和跨任务收益仍待验证。[消息与原生证据](experiments/alfworld-stage-delegation/README.md#任务与原生证据)
 
-研究者要求协议与任务隔离，并提出通过单独维护的环境状态记录保留环境特定信息。v0.3 草案统一派发、交接、求助、修订和会话切换。任务特定事实及其来源放在状态记录中，由运行器跨会话保存。LongHorizon-Harness §2.2–2.4 将需求、产物和事实放进外置任务状态，Manager 根据只读 Auditor 的核查更新。v0.3 草案借用外置状态，先由固定 Executor 在阶段交付或求助时提交有出处的观察。[论文 §2.2–2.4](https://arxiv.org/html/2608.01964v2#S2.SS2) · [v0.3 草案](experiments/alfworld-stage-delegation/README.md#待审协议)
+研究者要求协议与任务隔离，并提出通过单独维护的环境状态记录保留环境特定信息。v0.3 草案统一派发、交接、求助、修订和会话切换。任务特定事实及其来源放在状态记录中，由运行器跨会话保存。LongHorizon-Harness §2.2–2.4 将需求、产物和事实放进外置任务状态，Manager 根据只读 Auditor 的核查更新。v0.3 草案借用外置状态，先由固定 Executor 在阶段交付或求助时提交有出处的观察。[论文 §2.2–2.4](https://arxiv.org/html/2608.01964v2#S2.SS2) · [v0.3 草案](experiments/alfworld-stage-delegation/README.md#v03-历史草案)
 
 #### ScienceWorld 导电性推演
 
