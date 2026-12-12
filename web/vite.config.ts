@@ -33,9 +33,14 @@ const serveReview: Connect.NextHandleFunction = async (request, response, next) 
   const directory = reviewRoots.get(slug)
   if (!directory || (request.method !== 'GET' && request.method !== 'HEAD')) return missingReviewFile(response)
 
+  // Use the workspace navigation for review pages and read data from the original export.
+  if (parts.length === 1 && (parts[0] === 'analysis.html' || parts[0] === 'trajectories.html')) {
+    request.url = '/index.html'
+    return next()
+  }
   try {
     const resource = decodeURIComponent(parts.join('/'))
-    if (!['analysis.html', 'trajectories.html', 'baseline_results.jsonl', 'favicon.svg'].includes(resource)
+    if (!['baseline_results.jsonl', 'favicon.svg'].includes(resource)
         && !/^(assets|data)\//.test(resource)) {
       return missingReviewFile(response)
     }
