@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useState, type MouseEvent } from 'react';
 import { Button, Drawer } from 'antd';
 import { ArrowLeftOutlined, MenuOutlined, SearchOutlined } from '@ant-design/icons';
 import { Link, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router-dom';
-import { documentUrl, getDocument, isWorkspacePage, questions } from '../content';
+import { documentUrl, getDocument, isWorkspacePage, questions, researchNavigation } from '../content';
 import { scrollToReviewTarget } from '../content/channelReview';
 import { experimentTopics, topicId } from '../content/records';
 import PageLink, { pageState } from '../components/PageLink';
@@ -10,8 +10,7 @@ import SearchDialog from '../components/SearchDialog';
 
 const sections = [
   { path: '/', label: '研究总览' },
-  { path: documentUrl('PROPOSAL'), label: '当前提案' },
-  { path: documentUrl('DISCUSSION'), label: '研究讨论' },
+  ...researchNavigation.map(({ id, label }) => ({ path: documentUrl(id), label })),
   { path: '/experiments', label: '实验记录' },
   { path: '/literature', label: '文献阅读' },
   { path: '/decisions', label: '关键决定' },

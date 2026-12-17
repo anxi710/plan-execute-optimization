@@ -117,7 +117,7 @@ export default function Markdown({ content, sourcePath = 'RESEARCH.md' }: { cont
           return <img src={resolveDocumentLink(src ?? '', sourcePath)} alt={alt ?? ''} title={title} />
         },
         a({ href, children, id }) {
-          const target = resolveDocumentLink(href ?? '', sourcePath)
+          const target = resolveDocumentLink(href ?? '', sourcePath, !location.pathname.startsWith('/documents/'))
           if (!target) return <span id={id}>{children}</span>
           if (target.startsWith('#') || target.startsWith(location.pathname + '#')) {
             return <Link replace id={id} to={target} state={location.state}>{children}</Link>

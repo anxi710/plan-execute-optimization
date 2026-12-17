@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   documents,
@@ -8,6 +9,7 @@ import {
   parseQuestionGroups,
   parseResearch,
   research,
+  researchNotes,
   historicalCandidates,
   historicalResearch,
   questions,
@@ -94,7 +96,8 @@ describe('repository content', () => {
 
   it('keeps external destinations, local anchors and unknown files unchanged', () => {
     expect(resolveDocumentLink('https://example.org/paper', 'RESEARCH.md')).toBe('https://example.org/paper');
-    expect(resolveDocumentLink('#p1', 'RESEARCH.md')).toBe('#p1');
+    expect(resolveDocumentLink('#decisions', 'RESEARCH.md')).toBe('#decisions');
+    expect(resolveDocumentLink('#decisions', 'RESEARCH.md', true)).toBe('/documents/RESEARCH#decisions');
     expect(resolveDocumentLink('figure.png', 'papers/README.md')).toBe('figure.png');
   });
 
@@ -153,14 +156,19 @@ describe('repository content', () => {
     expect(groups[1].questions[0]).toMatchObject({ id: 'D03', groupId: 'directions-future', question: 'Do not start yet' });
   });
 
+  it('discovers research notes and separates active documents from archives and local reports', () => {
+    const notes = readdirSync(new URL('../../../', import.meta.url)).filter(path => /^RESEARCH-.*\.md$/.test(path));
+    expect(researchNotes.map(doc => doc.path).sort()).toEqual(notes.sort());
+    const researchPaths = documents.filter(doc => doc.category === 'research').map(doc => doc.path);
+    expect(researchPaths.sort()).toEqual(['DRAFT.md', 'DISCUSSION.md', 'PROPOSAL.md', 'RESEARCH.md', ...notes].sort());
+    expect(documents.some(doc => doc.path.startsWith('investigation-report/'))).toBe(false);
+    expect(resolveDocumentLink('archive/HINDSIGHT_RETRY_DRAFT.md', 'RESEARCH.md')).toBe('/documents/archive%2FHINDSIGHT_RETRY_DRAFT');
+  });
+
   it('keeps archived topics accessible without treating them as current candidates', () => {
     expect(parseQuestionGroups(research.details)).toEqual([]);
-    expect(research.details.find((item) => item.id === 'current-proposal')?.markdown).toContain('PROPOSAL.md');
-    expect(getDocument('RESEARCH')?.markdown).toContain(`阶段：${research.stage}`);
     expect(getDocument('SERIAL_PLANNER_DRAFT')?.path).toBe('archive/SERIAL_PLANNER_DRAFT.md');
-    expect(research.details.find((item) => item.id === 'decisions')?.markdown).toContain('列为通过审核');
-    expect(getDocument('PROPOSAL')?.markdown).toContain('[研究者审核记录](RESEARCH.md#decisions)');
-    expect(getDocument('NEXT_PHASE_PLAN')?.markdown).toContain('### 1.3 从最初讨论保留的研究问题');
+    expect(getDocument('NEXT_PHASE_PLAN')?.path).toBe('archive/NEXT_PHASE_PLAN-v1.2.md');
     expect(resolveDocumentLink('archive/NEXT_PHASE_PLAN-v1.2.md', 'RESEARCH.md')).toBe('/documents/archive%2FNEXT_PHASE_PLAN-v1.2');
     const menu = historicalResearch.details.find((item) => item.id === 'direction-menu')!;
     const ids = [...menu.markdown.matchAll(/^\| (D\d+) \|/gm)].map((match) => match[1]);

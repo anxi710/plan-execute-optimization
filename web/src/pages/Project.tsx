@@ -22,7 +22,6 @@ export default function Project() {
         <PageLink to={guide + '#研究设置'}>研究设置</PageLink>
         <PageLink to={guide + '#怎么用'}>使用方法</PageLink>
         <PageLink to={guide + '#核对实验与复用数据'}>核对实验与复用数据</PageLink>
-        <PageLink to={guide + '#让-astra-接续研究'}>接续研究</PageLink>
         <PageLink to={guide + '#github-与版本记录'}>GitHub 与版本记录</PageLink>
       </nav>
     </section>

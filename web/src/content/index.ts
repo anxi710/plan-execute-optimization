@@ -44,11 +44,8 @@ export interface DocumentSearchResult extends ResearchDocument {
 
 const sources = import.meta.glob<string>(
   [
-    '../../../README.md',
-    '../../../RESEARCH.md',
-    '../../../DISCUSSION.md',
-    '../../../PROPOSAL.md',
-    '../../../AGENTS.md',
+    '../../../{README,AGENTS}.md',
+    '../../../{RESEARCH,RESEARCH-*,DRAFT,DISCUSSION,PROPOSAL}.md',
     '../../../data/{alfworld,sciworld}/README.md',
     '../../../papers/**/*.md',
     '../../../experiments/**/*.md',
@@ -89,7 +86,7 @@ const assetSources = import.meta.glob<string>(
 const assets = new Map(Object.entries(assetSources).map(([path, url]) => [path.replace(/^\.\.\/\.\.\/\.\.\//, ''), url]));
 
 function categoryFor(path: string): DocumentCategory {
-  if (['RESEARCH.md', 'DISCUSSION.md', 'PROPOSAL.md'].includes(path)) return 'research';
+  if (!path.includes('/') && path !== 'README.md' && path !== 'AGENTS.md') return 'research';
   if (path.startsWith('papers/')) return 'paper';
   if (path.startsWith('experiments/')) return 'experiment';
   return 'project';
@@ -110,6 +107,12 @@ export const documents: ResearchDocument[] = Object.entries({ ...sources, ...tem
     };
   })
   .sort((a, b) => a.path.localeCompare(b.path));
+
+export const researchNavigation = [
+  { id: 'DRAFT', label: '提案草稿' },
+  { id: 'DISCUSSION', label: '研究讨论' },
+];
+export const researchNotes = documents.filter(doc => doc.id.startsWith('RESEARCH-'));
 
 const archivedDocumentIds = new Map([
   ['NEXT_PHASE_PLAN', 'archive/NEXT_PHASE_PLAN-v1.2'],
@@ -294,11 +297,11 @@ export function repositoryPath(href: string, fromPath: string) {
   return normalizePath(decodedPath.startsWith('/') ? decodedPath : `${directory}/${decodedPath}`);
 }
 
-export function resolveDocumentLink(href: string, fromPath: string): string {
+export function resolveDocumentLink(href: string, fromPath: string, inExcerpt = false): string {
   // The README also serves readers outside the app. Keep its local workspace links in this tab.
   const workspace = href.replace(/^http:\/\/(?:localhost|127\.0\.0\.1):5173(?=\/)/, '');
   if (workspace !== href && isWorkspacePage(workspace)) return workspace;
-  const normalized = repositoryPath(href, fromPath);
+  const normalized = inExcerpt && href.startsWith('#') ? fromPath : repositoryPath(href, fromPath);
   if (!normalized) return href;
   const hash = href.includes('#') ? href.slice(href.indexOf('#')) : '';
   if (normalized === 'index.html') return `/${hash}`;

@@ -2,10 +2,15 @@ import { useMemo, useRef, useState } from 'react';
 import { Empty, Input, Modal, type InputRef } from 'antd';
 import { ArrowRightOutlined, FileTextOutlined, SearchOutlined } from '@ant-design/icons';
 import PageLink from './PageLink';
-import { documents, documentUrl, searchDocuments, type DocumentCategory, type DocumentSearchResult } from '../content';
+import {
+  documents, documentUrl, researchNavigation, researchNotes, searchDocuments, type DocumentCategory, type DocumentSearchResult,
+} from '../content';
 
 const categories = { research: '研究', experiment: '实验记录', paper: '文献阅读', project: '项目资料' };
-const startingPoints = ['RESEARCH', 'PROPOSAL', 'DISCUSSION', 'experiments/README', 'papers/README', 'README'];
+const startingPoints = [
+  'RESEARCH', ...researchNavigation.map(item => item.id), 'PROPOSAL', ...researchNotes.map(doc => doc.id),
+  'experiments/README', 'papers/README', 'README',
+];
 const priority = (id: string) => startingPoints.includes(id) ? startingPoints.indexOf(id) : startingPoints.length;
 const directory = [...documents].sort((a, b) => priority(a.id) - priority(b.id));
 

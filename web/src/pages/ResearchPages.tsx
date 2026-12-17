@@ -3,7 +3,7 @@ import { Button, Collapse, Drawer, Empty, Result } from 'antd';
 import { BulbOutlined, CalendarOutlined, FileTextOutlined, FlagOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import { Link, useParams } from 'react-router-dom';
 import {
-  documents, documentUrl, historicalCandidates, historicalResearch, questionGroups, questions, research,
+  documents, documentUrl, historicalCandidates, historicalResearch, questionGroups, questions, research, researchNotes,
 } from '../content';
 import Markdown from '../components/Markdown';
 import PageLink from '../components/PageLink';
@@ -51,7 +51,9 @@ export function Overview() {
             {evidence && <Button type="link" onClick={() => setEvidenceOpen(true)}>查看证据状态</Button>}
           </div>
           {proposal && <Markdown content={proposal.markdown} sourcePath={research.sourcePath} />}
-          <ResearchLimits />
+          {researchNotes.map(doc => <PageLink key={doc.id} className="document-item" to={documentUrl(doc.id)}>
+            <FileTextOutlined aria-hidden /><span>{doc.title}</span><small>{doc.path}</small>
+          </PageLink>)}
         </section>
       </div>
       <ReviewLinks />
@@ -62,8 +64,8 @@ export function Overview() {
   </>;
 }
 
-function ResearchLimits() {
-  return <p className="research-limits">固定 Executor · 只优化 Planner</p>;
+function HistoricalLimits() {
+  return <p className="research-limits">当时的对照固定 Executor，只优化 Planner。<PageLink to={documentUrl('DRAFT')}>查看下一阶段草稿</PageLink></p>;
 }
 
 function QuestionIndex({ current }: { current?: string }) {
@@ -105,7 +107,7 @@ export function Questions() {
             </tr>)}</tbody>
           </table>
         </div> : <Empty description="没有已归档的投稿候选" />}
-        <ResearchLimits />
+        <HistoricalLimits />
       </section>
       <section className="archive-documents">
         <div className="section-heading"><h2>归档文档</h2></div>
@@ -137,7 +139,7 @@ export function QuestionPage() {
         {item.evidence && <section><h2>必须取得的判别证据</h2><p>{item.evidence}</p></section>}
         {item.alternative && <section><h2>替代解释</h2><p>{item.alternative}</p></section>}
       </div>}
-      <ResearchLimits />
+      <HistoricalLimits />
       <Collapse className="full-question" items={[{
         key: item.id, label: '完整题卡：来源、假设、基线与停止条件',
         children: <Markdown content={item.markdown} sourcePath={historicalResearch.sourcePath} />,
@@ -152,9 +154,8 @@ export function Decisions() {
   return <DocumentReader>
     <header className="page-heading">
       <h1>关键决定</h1>
-      <p>研究方向、授权与提案审核记录。<PageLink to={documentUrl('RESEARCH') + '#decisions'}>查看工作台原文</PageLink></p>
+      <p>当前研究方向、授权与待决事项。<PageLink to={documentUrl('RESEARCH') + '#decisions'}>查看工作台原文</PageLink></p>
     </header>
     {decisions && <Markdown content={decisions.markdown} sourcePath={research.sourcePath} />}
-    <p className="section-note">任务完成标记与科研结论分开记录。</p>
   </DocumentReader>;
 }

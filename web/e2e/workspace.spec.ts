@@ -1,4 +1,13 @@
-import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+
+async function expectDocument(page: Page, file: string) {
+  const source = readFileSync(new URL('../../' + file, import.meta.url), 'utf8')
+  await expect(page.locator('.source-path')).toHaveText(file)
+  await expect(page.locator('.markdown-body h1')).toHaveText(source.match(/^# (.+)$/m)![1])
+  const diagrams = source.match(/^```mermaid\b/gm) ?? []
+  await expect(page.locator('.markdown-body .mermaid-diagram svg')).toHaveCount(diagrams.length, { timeout: 30_000 })
+}
 
 test('keeps the current judgment, unknowns and next step within the overview viewport', async ({ page }) => {
   await page.goto('/')
@@ -6,13 +15,22 @@ test('keeps the current judgment, unknowns and next step within the overview vie
   const summary = await page.locator('.research-summary').boundingBox()
   expect(summary!.y + summary!.height).toBeLessThan(page.viewportSize()!.height)
   await expect(page.locator('.research-summary table')).toHaveCount(0)
-  await expect(page.locator('.stage-tag')).toContainText('提案 v0.7')
+  await expect(page.locator('.stage-tag')).toHaveText(/\S/)
+  await expect(page.locator('.summary-card h2')).toHaveText(['当前判断', '最大未知', '下一步'])
+  await expect(page.locator('.summary-card > .markdown-body')).toHaveText([/\S/, /\S/, /\S/])
   await expect(page.locator('.question-card')).toHaveCount(0)
+
+  const details = page.locator('.summary-card .summary-source[href^="/documents/RESEARCH#"]')
+  await expect(details).toHaveCount(3)
+  const targets = await details.evaluateAll((links: HTMLAnchorElement[]) => links.map(link => link.hash.slice(1)))
+  await page.goto('/documents/RESEARCH')
+  for (const id of targets) await expect(page.locator(`details[id="${id}"]`)).toHaveCount(1)
 })
 
 test('finds a report by topic, type and filename and returns to the same results', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: '实验记录', exact: true }).click()
+  const experiments = page.getByRole('navigation', { name: '网站导航' }).getByRole('link', { name: '实验记录' })
+  await experiments.click()
   await expect(page).toHaveTitle(/实验记录/)
   const reviews = page.getByRole('complementary', { name: '对照与轨迹' })
   await expect(reviews.getByRole('link', { name: /七组分析/ })).toHaveAttribute('href', '/reviews/scienceworld/analysis.html#family-rules')
@@ -26,7 +44,7 @@ test('finds a report by topic, type and filename and returns to the same results
   await page.locator('.ant-select-item-option').getByText('报告', { exact: true }).click()
   const records = page.locator('.record-link')
   await expect(records).toHaveCount(1)
-  await expect(records).toContainText('题型规则能解释多少 MPO 增益')
+  await expect(records).toHaveAttribute('title', 'experiments/sciworld-stage-delegation/family-rules-v1/results.md')
   const filtered = page.url()
   await records.click()
   await expect(page.locator('.site-navigation [aria-current]')).toContainText('实验记录')
@@ -38,7 +56,7 @@ test('finds a report by topic, type and filename and returns to the same results
   await expect(science).toHaveAttribute('aria-pressed', 'true')
   await expect(records).toHaveCount(1)
   await records.click()
-  await page.getByRole('link', { name: '实验记录', exact: true }).click()
+  await experiments.click()
   await expect(page).toHaveURL(filtered)
   await input.fill('no-such-record')
   await expect(page.getByText('没有符合条件的记录')).toBeVisible()
@@ -114,29 +132,36 @@ test('scopes keyboard search to literature and returns to the literature index',
   await expect(page.locator('.record-list')).not.toContainText('](https://')
 })
 
-test('opens the current proposal with its review and figures, and preserves historical topic evidence', async ({ page }) => {
+test('follows the draft and proposal to current decisions and an archived source', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: '当前提案', exact: true }).click()
+  const link = page.locator('.research-summary a[href^="/documents/DRAFT#"]').first()
+  const href = (await link.getAttribute('href'))!
+  await link.click()
+  await expect(page).toHaveURL(href)
+  await expectDocument(page, 'DRAFT.md')
+  await expect(page.locator(`.markdown-body [id="${decodeURIComponent(href.split('#')[1])}"]`)).toBeInViewport()
+  await page.locator('.markdown-body a[href="/documents/PROPOSAL"]').first().click()
   await expect(page).toHaveURL('/documents/PROPOSAL')
-  await expect(page.getByRole('heading', { name: '阶段委派与反馈协议' })).toBeVisible()
-  await expect(page.locator('.markdown-body')).toContainText('Research Proposal v0.7')
-  await expect(page.locator('.markdown-body .mermaid-diagram svg')).toHaveCount(1, { timeout: 30_000 })
-  await expect(page.locator('.markdown-body')).not.toContainText('此图未能渲染')
-  await expect(page.locator('.markdown-body .mermaid-diagram')).toContainText('中途求助')
-  await page.getByRole('link', { name: '研究者审核记录', exact: true }).click()
+  await expectDocument(page, 'PROPOSAL.md')
+  await page.locator('.markdown-body a[href="/documents/RESEARCH#decisions"]').first().click()
   await expect(page).toHaveURL('/documents/RESEARCH#decisions')
-  await expect(page.locator('details#decisions').getByRole('row', { name: /v0\.4 内容审核/ })).toContainText('列为通过审核')
-  await expect(page.locator('details#decisions').getByRole('row', { name: /v0\.5 内容审核/ })).toContainText('研究者在 Codex 对话中批准')
-  await expect(page.locator('details#decisions').getByRole('row', { name: /新实验与 v0\.6/ })).toContainText('待审核')
-  await expect(page.locator('details#decisions').getByRole('row', { name: /v0\.7 方向调整/ })).toContainText('免于再次审核')
+  const decisions = page.locator('details#decisions')
+  await expect(decisions).toBeInViewport()
+  await expect(decisions).toHaveAttribute('open', '')
+  await decisions.locator('a[href^="/documents/archive%2F"]').first().click()
+  await expect(page.locator('.source-path')).toHaveText(/^archive\/.+\.md$/)
+  await expect(page.locator('.markdown-body h1').first()).toBeVisible()
+})
+
+test('opens an archived question and follows its source back to the full evidence', async ({ page }) => {
   await page.goto('/questions')
   await expect(page.getByRole('heading', { name: '历史问题', exact: true })).toBeVisible()
   const firstTopic = '/questions/D03'
-  await page.getByRole('table', { name: '' }).getByRole('link', { name: '规划评价与 Planner 优化信号' }).click()
+  await page.getByRole('table').locator(`a[href="${firstTopic}"]`).click()
   await expect(page).toHaveURL(firstTopic)
   await expect(page.getByRole('heading', { name: '历史题卡', exact: true })).toBeVisible()
   await expect(page.locator('.question-diagram svg')).toBeVisible({ timeout: 30_000 })
-  await expect(page.locator('.question-diagram')).toContainText('待验证草案')
+  await expect(page.locator('.question-diagram figcaption')).toHaveText(/\S/)
   await expect(page.locator('.question-evidence')).toContainText('替代解释')
   await expect(page.locator('.full-question .markdown-body')).not.toBeVisible()
   await page.getByRole('button', { name: '完整题卡：来源、假设、基线与停止条件' }).click()
@@ -152,7 +177,7 @@ test('opens the current proposal with its review and figures, and preserves hist
   await page.getByRole('link', { name: '返回题卡 D03' }).click()
   await expect(page).toHaveURL(firstTopic)
   const index = page.getByRole('navigation', { name: '历史题卡目录' })
-  await index.getByRole('link', { name: /D12.*推理预算/ }).click()
+  await index.locator('a[href="/questions/D12"]').click()
   await expect(page).toHaveURL('/questions/D12')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('D12')
   await expect(index.locator('[aria-current]')).toContainText('D12')
@@ -162,37 +187,32 @@ test('opens the current proposal with its review and figures, and preserves hist
   await expect(page.getByText('没有找到这项问题', { exact: true })).toBeVisible()
 })
 
-test('reads evidence, searches documents, follows source links and renders diagrams', async ({ page }) => {
+test('reads evidence, searches by path and opens project documents', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
   await expect(page.getByRole('heading', { name: '研究总览', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '查看证据状态' }).click()
-  await expect(page.getByRole('dialog', { name: '证据状态' }).getByRole('link', { name: '同任务的高层战略采样' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '证据状态' }).getByRole('link').first()).toBeVisible()
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: '搜索研究内容' }).click()
-  await page.getByRole('textbox', { name: '搜索研究内容' }).fill('Planner')
-  await page.locator('.search-result').filter({ has: page.locator('strong').filter({ hasText: /^研究工作台/ }) }).click()
+  await page.getByRole('textbox', { name: '搜索研究内容' }).fill('RESEARCH.md')
+  await page.locator('.search-result[href="/documents/RESEARCH"]').click()
   await expect(page).toHaveURL(/\/documents\/RESEARCH$/)
-  await page.locator('details#decisions > summary').click()
-  await page.getByRole('link', { name: 'README', exact: true }).click()
-  await expect(page).toHaveURL(/\/documents\/README$/)
-  await expect(page.getByRole('heading', { name: '研究设置', exact: true })).toBeVisible()
-  await expect(page.locator('.mermaid-diagram svg')).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('link', { name: '项目说明', exact: true }).click()
+  await page.locator('.project-guide a[href="/documents/README"]').click()
+  await expectDocument(page, 'README.md')
   await page.reload()
-  await expect(page.getByRole('heading', { name: '研究设置', exact: true })).toBeVisible()
-  await page.locator('.markdown-body summary').filter({ hasText: /^版本规则与当前配置$/ }).click()
-  await page.getByRole('link', { name: '研究任务', exact: true }).click()
+  await page.getByRole('link', { name: '返回项目说明' }).click()
+  await page.locator('a[href="/documents/.github%2FISSUE_TEMPLATE%2Fresearch-task"]').click()
   await expect(page.getByRole('heading', { name: '研究任务模板', level: 1 })).toBeVisible()
   await expect(page.locator('.markdown-body pre code')).toContainText('验收与停止条件')
   expect(errors).toEqual([])
-  await page.goto('/')
-  await page.screenshot({ path: '/tmp/planner-workspace-desktop.png', fullPage: true })
 })
 
 test('keeps the same primary links on all sections and returns from proposal and experiments', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })
-  const names = ['研究总览', '当前提案', '研究讨论', '实验记录', '文献阅读', '关键决定', '历史问题', '项目说明']
+  const names = ['研究总览', '提案草稿', '研究讨论', '实验记录', '文献阅读', '关键决定', '历史问题', '项目说明']
   const nav = page.getByRole('navigation', { name: '网站导航' })
   await page.goto('/')
   for (const name of names) {
@@ -201,9 +221,9 @@ test('keeps the same primary links on all sections and returns from proposal and
     await expect(nav.locator('[aria-current]')).toHaveText(name)
     await expect(page.locator('main h1')).toHaveCount(1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024)
-    if (name === '当前提案' || name === '实验记录') {
+    if (name === '提案草稿' || name === '实验记录') {
       await page.getByRole('link', { name: /^返回/ }).first().click()
-      await expect(nav.locator('[aria-current]')).toHaveText(name === '当前提案' ? '研究总览' : '研究讨论')
+      await expect(nav.locator('[aria-current]')).toHaveText(name === '提案草稿' ? '研究总览' : '研究讨论')
     }
   }
   await page.getByRole('link', { name: '核对实验与复用数据', exact: true }).click()
@@ -219,16 +239,18 @@ test('filters a long outline and returns to the source without retracing each he
   await page.getByRole('navigation', { name: '网站导航' }).getByRole('link', { name: '研究讨论' }).click()
   const outline = page.getByRole('navigation', { name: '本文目录' })
   const input = outline.getByRole('textbox', { name: '筛选章节' })
-  await input.fill('哪些环境')
-  const link = outline.getByRole('link', { name: /哪些环境/ })
+  const headings = page.locator('.markdown-body :is(h2,h3,h4):visible')
+  const heading = headings.nth(8)
+  const title = await heading.innerText()
+  await input.fill(title)
+  const link = outline.getByRole('link', { name: title, exact: true })
   await link.click()
   await expect(link).toHaveAttribute('aria-current', 'location')
-  const heading = page.getByRole('heading', { name: /哪些环境/ })
   await expect(heading).toBeInViewport()
   const trail = page.getByRole('navigation', { name: '返回与位置' })
   expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual((await trail.boundingBox())!.y + (await trail.boundingBox())!.height)
-  await input.fill('仍在讨论')
-  await outline.getByRole('link', { name: '仍在讨论', exact: true }).click()
+  await input.fill(await headings.first().innerText())
+  await outline.getByRole('link').first().click()
   await page.reload()
   await expect(trail).toBeInViewport()
   await trail.getByRole('link', { name: '返回历史问题' }).click()
@@ -238,9 +260,9 @@ test('filters a long outline and returns to the source without retracing each he
 test('restores the reading position after following a heading and filtering another section', async ({ page }) => {
   await page.goto('/')
   const nav = page.getByRole('navigation', { name: '网站导航' })
-  await nav.getByRole('link', { name: '当前提案' }).click()
-  await expect(page.locator('.mermaid-diagram svg')).toBeVisible({ timeout: 30_000 })
-  await page.getByRole('navigation', { name: '本文目录' }).getByRole('link', { name: /基于执行反馈的 Planner 学习/ }).click()
+  await page.locator('.overview-reading a[href="/documents/PROPOSAL"]').first().click()
+  await expectDocument(page, 'PROPOSAL.md')
+  await page.getByRole('navigation', { name: '本文目录' }).getByRole('link').nth(2).click()
   const url = page.url()
   const position = await page.evaluate(() => {
     window.scrollBy(0, 600)
@@ -252,11 +274,10 @@ test('restores the reading position after following a heading and filtering anot
   await page.mouse.click(link!.x + link!.width / 2, link!.y + link!.height / 2)
   await page.getByRole('button', { name: /^ALFWorld/ }).click()
   await page.getByRole('textbox', { name: '搜索实验记录' }).fill('MPO')
-  await page.getByRole('link', { name: '返回当前提案' }).click()
+  await page.getByRole('navigation', { name: '返回与位置' }).getByRole('link', { name: /^返回/ }).click()
   await expect(page).toHaveURL(url)
-  await expect(page.locator('.mermaid-diagram svg')).toBeVisible()
+  await expectDocument(page, 'PROPOSAL.md')
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(position)
-  await nav.getByRole('link', { name: '当前提案' }).click()
   await page.getByRole('link', { name: '返回研究总览' }).click()
   await expect(page).toHaveURL('/')
 })
