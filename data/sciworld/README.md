@@ -32,12 +32,41 @@
 | --- | ---: | --- |
 | 仅提示、提示加题型规则、提示加 MPO | 206 | 96、119、122 |
 | 只比较题型规则与 MPO，仍共用提示 | 208 | 120、123 |
+| 直接执行、仅提示、提示加题型规则 | 207 | 78、95、120 |
 
 第二行不要求仅提示组获评，题型规则和 MPO 各有 31、34 题独胜。[三组统计](../../experiments/sciworld-stage-delegation/family-rules-v1/results.md#同题配对) · [65 道分歧题](../../experiments/sciworld-stage-delegation/family-rules-v1/residual-cases.md) · [规则来源](../../experiments/sciworld-stage-delegation/family-rules-v1/rule-sources.md)
+
+第三行用于[固定说明与直接执行的复核](../../experiments/task-composition/README.md#不给逐题计划补充说明能多做对多少题)。按 `id` 连接 `current-control`、`rules-only` 和 `family-rules`，核对 `subtask_name` 与 `variation_idx`。去掉直接执行缺评的 `7_19`、`17_30` 和仅提示缺评的 `7_15`、`8_19`，按 `success` 计满分。再要求后两组的 `initial_match_to_control` 都为 `true`，保留 180 题。
+
+[题面分组复核](../../experiments/planner-to-agent.md#计划带来的分数有多少能靠固定规则拿到)取第一行的 206 题。按 `id` 读取 `sciworld_test_tasks.jsonl` 的 `task`，检查原文是否逐字出现在 `sciworld_train_tasks.jsonl` 或 `sciworld_dev_tasks.jsonl` 的 `task` 集合中。附加分析按 `subtask_name` 分组，只保留组内两种题面都有的 8 个题型。对两类题面分别统计 `rules-mpo` 与 `family-rules` 的满分数，按题计数，未对题型等权。
 
 - `initial_match_to_control` 比较该组和无规划组首轮可见观察、环境菜单是否逐字一致。缺少 Executor 首轮请求时为 `null`。
 - `operation_hint_initial_match` 只比较 `rules-only` 与 `rules-mpo`。筛选值为 `true` 的题可复核[同提示且首轮输入一致的子集](/reviews/scienceworld/analysis.html#scoring-rules)。
 - `trace` 相对 `comparison/`，可查计分轨迹或缺评前的最后请求。结果表的用量包含归档尝试和实际接口重试。
+
+[在线修订复核](../../experiments/planner-to-agent.md#在线规划组赢的题里有几题收到过修订)按字符串 `id` 配对，并核对 `subtask_name` 和 `variation_idx`。求助和修订沿用[相同的事件口径](../alfworld/README.md#怎样核对求助和计划修订)。分别与 `current-control` 配对，双方获评且只有在线组满分记为独胜。另取在线组 `initial_match_to_control=true` 的共同获评题复核。首轮可见内容一致不保证后续状态一致。
+
+## 寿命题怎样配对
+
+[单问与连问的复核](../../experiments/task-composition/README.md)在每个 `condition` 内按 `variation_idx` 93 至 102 对齐三种不同的题。对每个编号 `v`，用 `20_v` 和 `22_v` 的 `success` 判断最长、最短是否都答对，再查 `21_v` 的 `success`。同时保留单问至少一项出错的组和全部连问的结果。
+
+同编号不保证场景相同。从 `trace` 中去掉首条 Executor 输入的任务段，比对观察和菜单。另比对到室外时环境事件的 `action`、`observation`、`available_actions`，用实际关注回执核对选择。上文的首轮匹配字段比较同题不同条件，不能代替跨题核对。
+
+## 生长阶段与完成步数怎样复核
+
+[生长阶段题](../../experiments/task-composition/README.md#同一条指令什么时候该再做一次)取 `23_9` 至 `23_13` 的全部七组。从 `trace` 的 `events` 取 `type=tool_event` 且 `dispatched=true` 的动作。依序抽出 `action` 以 `focus on ` 开头的事件，保留相邻关注中指令逐字相同的对。连续三次相同计两对。先查双方 `valid`，再按 `observation` 核对物种和阶段。用结果行 `reward × 100` 报告所在轨迹的终分。动作前菜单取上一步的 `available_actions`。
+
+等待统计覆盖上述 35 条轨迹。对 `action` 为 `wait` 或 `wait1` 的每一步，和本轨迹更早的全部环境步比较。分别检查 `observation` 和二元组 `(observation, available_actions)` 是否曾经出现。菜单按原顺序逐字比对。每步至多命中一次，另按轨迹去重，按 `success` 分组。重复仅指这两个字段，完整模型上下文仍有差别。
+
+[累计满分](../../experiments/task-composition/README.md#终局相近什么时候完成的)按 `id` 配对 `family-rules` 与 `rules-mpo`，核对 `subtask_name`、`variation_idx`，两边 `reward` 均非空才进配对表。到第 `b` 步已满分指 `success=true` 且计分轨迹末事件的 `real_environment_steps ≤ b`。只一边满足就计为该步该组独有。另筛两边 `initial_match_to_control=true`，复核首轮可见场景一致时的结果。全样本另列确认满分和缺评。
+
+## 导电与测温怎样复核
+
+[灯泡与选箱的轨迹对照](../../experiments/task-composition/README.md#灯没亮足以判断样品不导电吗)取 `comparison/baseline_results.jsonl` 中各组每个 `id` 的计分行。按 `comparison/` 加 `trace` 读取 JSON，依次取 `events` 中的 `tool_event`，核对 `valid`、`dispatched`、`action` 与 `observation`。动作用前一条回执的 `available_actions` 核对，终分用结果行的 `reward`。不计早先归档的重试。
+
+- 未知物质导电题取 `family-rules` 的 `10_450` 至 `10_459`。逐题都有三条接线成功回执。按回执中的实际对象和端子还原三条无向连接，把未知物质的两个端子视为待测通路。电池与同名灯端直连或隔样品相连时，记为方向不符。对照末次看灯状态、题面两种颜色、实际放箱及终分。方向不符的九条为 `450–458`，其中 `450、452、453、454、456` 满分。其余提示组只作个案，含额外导线的接法逐条核对。
+- 测温题取 `6_405` 至 `6_414` 的 `rules-only`、`family-rules`、`rules-mpo`。每条轨迹只计一次，要求实际使用温度计且回执含数值温度。未读到数值的轨迹核对末动作及终分。按任务配对，不把独立重置当作相同隐状态。
+- 开发材料按 `sciworld_{train,dev}_tasks.jsonl` 的 `id` 前缀取 `10_` 或 `6_`。各有 120 条训练题、10 条开发题。按 `task` 原文去重，导电为 76、7 种，测温为 92、10 种。题面重复不保证答案变化。
 
 ## 离线核查
 
