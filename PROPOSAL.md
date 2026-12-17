@@ -1,6 +1,8 @@
 # 长程任务中的阶段委派与规划修订
 
 > Research Proposal v0.7 · 2026-12-05 · [研究者审核记录](RESEARCH.md#decisions) · [已实现的范围与未验证假设](RESEARCH.md#阶段委派的验证范围)
+>
+> 本文保留 v0.7 的阶段委派设计。2026-12-16 确认的下一阶段方向是直接训练基模，见[提案草稿](DRAFT.md)与[转向依据](experiments/planner-to-agent.md)。
 
 ## 摘要
 
