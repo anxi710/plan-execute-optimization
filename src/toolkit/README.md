@@ -4,7 +4,7 @@
 
 ## 基础库与 Recipe
 
-依赖从 Recipe 指向 Toolkit，分工参考 [veRL recipe](https://github.com/verl-project/verl-recipe)。Recipe 复用已有组件，包括提示词和解析逻辑。替换或自行实现已有组件须获研究者明确授权。调用方提供 Python 环境。每个方案固定模型、提示词、任务、对照、预算、重复次数与分析方式。
+依赖从 Recipe 指向 Toolkit，分工参考 [veRL recipe](https://github.com/verl-project/verl-recipe)。优先复用现有组件。探索时可直接使用原环境，按需扩展或替换提示词、解析逻辑和其他组件。保留原基线并记录差异。[正式比较](../../experiments/README.md#保存方式)前固定模型、提示词、任务、对照、预算、重复次数与分析方式。
 
 | 需要做什么 | 入口与适用范围 |
 | --- | --- |

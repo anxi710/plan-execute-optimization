@@ -13,7 +13,7 @@ body:
     id: scope
     attributes:
       label: 动作、范围与产物
-      description: 说明动作、范围与产物路径。依赖中间成果时标明对应版本和审核或豁免范围。阅读注明深度，实验链接方案。按需关联 Milestone。
+      description: 说明动作、范围与产物路径。标明已有授权和仍需研究者决定的事项。阅读注明深度，实验链接方案。按需关联 Milestone。
     validations:
       required: true
   - type: textarea

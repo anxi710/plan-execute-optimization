@@ -86,7 +86,7 @@ diff -u experiments/sciworld-stage-delegation/family-rules-v1/results.md "$repor
 
 ## 运行前的共同设置
 
-以下评测与恢复会调用模型。按[操作边界](../../../AGENTS.md#操作边界)核对预算和授权。脚本从仓库 `.env` 或进程环境读取 `TONGJI_API_BASE` 和 `TONGJI_API_KEY`。默认每条轨迹最多 30 个环境步、60 次 Executor 请求，Planner 无单独上限。并发 4，共享每分钟 100 次请求，暂时性 API 故障自动补跑一次。
+以下评测与恢复会调用模型。按[操作边界](../../../AGENTS.md#授权边界)核对预算和授权。脚本从仓库 `.env` 或进程环境读取 `TONGJI_API_BASE` 和 `TONGJI_API_KEY`。默认每条轨迹最多 30 个环境步、60 次 Executor 请求，Planner 无单独上限。并发 4，共享每分钟 100 次请求，暂时性 API 故障自动补跑一次。
 
 新实验使用独立目录。续跑前看 `manifest.json`、`settings.json` 和实际进程，确认运行已停、范围和设置不变，再重复同一命令。终局保存在 `trials/`，恢复前的尝试在 `attempts/`。运行目录另存任务表、环境配置和源码。重现旧成绩需用对应批次的设置和快照。
 

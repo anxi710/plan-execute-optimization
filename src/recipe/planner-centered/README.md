@@ -4,7 +4,7 @@
 
 ## 串行阶段委派入口
 
-从仓库根目录使用 [`planner-eval` 环境](../../toolkit/README.md#alfworld-与-scienceworld)。以下命令会调用模型，先确认[授权和预算](../../../AGENTS.md#操作边界)。程序从进程环境或仓库 `.env` 读取 `TONGJI_API_BASE` 和 `TONGJI_API_KEY`，通过 `/models` 核对所选模型。默认用 Qwen3.8-27B 规划、DeepSeek-V4.1-Flash 执行。
+从仓库根目录使用 [`planner-eval` 环境](../../toolkit/README.md#alfworld-与-scienceworld)。以下命令会调用模型，先确认[授权和预算](../../../AGENTS.md#授权边界)。程序从进程环境或仓库 `.env` 读取 `TONGJI_API_BASE` 和 `TONGJI_API_KEY`，通过 `/models` 核对所选模型。默认用 Qwen3.8-27B 规划、DeepSeek-V4.1-Flash 执行。
 
 ```bash
 conda run --no-capture-output -n planner-eval \
